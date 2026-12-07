@@ -614,6 +614,13 @@
     .so-legacy thead th { color: var(--muted); font-weight: 800; }
     .so-legacy input:not([type="checkbox"]), .so-legacy select { border-radius: .55rem !important; border-color: #CFCAC3 !important; }
 
+    .so-gvact { display: flex; gap: .35rem; justify-content: center; }
+    .so-btn.sm { padding: .3rem .7rem; font-size: .9rem; min-height: 2.2rem; }
+    .so-gvprod { display: flex; flex-direction: column; gap: .35rem; background: #F0FDFA; border: 1px solid #99F6E4; border-radius: .8rem; padding: .7rem .9rem; }
+    .so-gvprod .so-btn { align-self: flex-start; }
+    .so-gvlist { display: flex; flex-direction: column; max-height: 16rem; overflow: auto; border: 1px solid var(--line); border-radius: .7rem; margin-top: .4rem; }
+    .so-gvlist button { display: flex; justify-content: space-between; gap: .6rem; padding: .55rem .8rem; text-align: right; border-bottom: 1px solid var(--line); background: #fff; }
+    .so-gvlist button:hover { background: #F0FDFA; }
     .so-baledit { width: 5rem; height: 2.6rem; text-align: center; font-weight: 900; font-size: 1.1rem; border: 2px solid var(--k, #0F766E); border-radius: .6rem; background: #fff; }
     @media (max-width: 860px) {
       .so-coldhead .so-seg { display: grid; grid-template-columns: repeat(3, 1fr); flex: 1 1 100%; }
@@ -5944,7 +5951,7 @@ setTimeout(function(){
     // ===[BEIT-SHEMESH]===
     // ===[COLD STOCK — עיצוב חדש]===
     // טבלת מצב מלאי בקירור חיצוני (לירוי / גב"ש) — תצוגה בלבד; החישוב (נכנס/נמשך) מגיע מהמסך עצמו
-    const ColdStockTable = ({ items = [], shortName = '', kashrutList = [], actions = null, note = null, renderBalance = null, showAll = false }) => {
+    const ColdStockTable = ({ items = [], shortName = '', kashrutList = [], actions = null, note = null, renderBalance = null, showAll = false, renderActions = null }) => {
       const [kf, setKf] = useState('הכל');
       const [q, setQ] = useState('');
       const [showZero, setShowZero] = useState(false);
@@ -6001,7 +6008,7 @@ setTimeout(function(){
                 </div>
                 <div className="so-tbl-wrap">
                   <table className="so-tbl so-tbl-cold">
-                    <thead><tr><th>מוצר</th><th>נכנס</th><th>נמשך</th><th>יתרה</th></tr></thead>
+                    <thead><tr><th>מוצר</th><th>נכנס</th><th>נמשך</th><th>יתרה</th>{renderActions && <th>פעולה</th>}</tr></thead>
                     <tbody>
                       {kr.map((it, i) => {
                         const b = bal(it);
@@ -6018,6 +6025,7 @@ setTimeout(function(){
                                 <><span className={`so-bal ${b === 0 ? 'zero' : b < 0 ? 'neg' : ''}`}>{b}</span>{b < 0 && <span className="so-lowtag">חריגה</span>}</>
                               )}
                             </td>
+                            {renderActions && <td className="c-act" data-label="פעולה">{renderActions(it, b)}</td>}
                           </tr>
                         );
                       })}
@@ -7100,7 +7108,7 @@ setTimeout(function(){
       );
     };
 
-    const GavashView = ({ frozenProductsList = [], companyVat = '', scrollToTop = () => {}, kashrutList = [], appUser = null }) => {
+    const GavashView = ({ frozenProductsList = [], companyVat = '', scrollToTop = () => {}, kashrutList = [], appUser = null, frozenStock = {}, setFrozenStock = null }) => {
       const today = localToday();
       const getKashrutColor = (name) => (kashrutList || []).find(k => k.name === name)?.color || '#6366f1';
       const [bsTab, setBsTab] = useState('inventory');
@@ -7334,6 +7342,51 @@ setTimeout(function(){
         if (error) alert('שגיאה באיפוס: ' + error.message);
         await loadData(true);
         setGvResetting(false);
+      };
+
+      // ── כניסה / משיכה מהירה (כמו במלאי הכללי) — מעדכן גם את קירור סופר עוף ──
+      // כניסה לגב"ש = הסחורה יוצאת מקירור סופר עוף (יורד שם). משיכה מגב"ש = הסחורה חוזרת לקירור סופר עוף (עולה שם)
+      const [mv, setMv] = useState(null); // { prod:{sku,name,kashrut,dateType}|null, dir:'in'|'out', cartons:'', q:'', syncStore:true }
+      const [mvSaving, setMvSaving] = useState(false);
+      const openMove = (prod = null, dir = 'in') => setMv({ prod, dir, cartons: '', q: '', syncStore: true });
+      const gvBalOf = (prod) => {
+        if (!prod) return 0;
+        const k = (prod.sku || prod.name) + '|' + (prod.kashrut || '') + '|' + (prod.dateType || '');
+        const it = inventoryMap.find(i => (i.sku || i.name) + '|' + (i.kashrut || '') + '|' + (i.dateType || '') === k);
+        return it ? it.totalIn - it.totalOut : 0;
+      };
+      const storeCartonsOf = (prod) => prod ? Math.floor((Number(frozenStock[`${prod.name}|${prod.kashrut || ''}`]) || 0) / TRAYS_PER_CARTON) : 0;
+      const mvMatches = useMemo(() => {
+        const qq = (mv?.q || '').trim();
+        if (!mv || mv.prod || !qq) return [];
+        return frozenProductsList.filter(p => qq.split(/\s+/).every(t => (p.name || '').includes(t) || String(p.sku || '').includes(t))).slice(0, 12);
+      }, [mv, frozenProductsList]);
+      const saveMove = async () => {
+        if (!mv?.prod) { alert('נא לבחור מוצר'); return; }
+        const cartons = parseInt(mv.cartons) || 0;
+        if (cartons <= 0) { alert('נא להזין כמות קרטונים'); return; }
+        const { prod, dir } = mv;
+        if (dir === 'out' && cartons > gvBalOf(prod)) { alert(`אי אפשר למשוך ${cartons} קרטונים — בגב"ש יש רק ${gvBalOf(prod)}`); return; }
+        const sync = mv.syncStore && typeof setFrozenStock === 'function';
+        if (sync && dir === 'in' && cartons > storeCartonsOf(prod)
+          && !window.confirm(`בקירור סופר עוף רשומים רק ${storeCartonsOf(prod)} קרטונים של ${prod.name}.\nלהמשיך? המלאי שם ירד ל-0.`)) return;
+        setMvSaving(true);
+        const line = { id: Date.now(), name: prod.name, kashrut: prod.kashrut || '', cartons };
+        if (prod.sku) line.sku = String(prod.sku);
+        if (prod.dateType) line.dateType = prod.dateType;
+        const { error } = dir === 'in'
+          ? await db.from('gavash_shipments').insert([{ id: Date.now(), date: today, pallets: [{ id: Date.now() + 1, number: 'כניסה מהירה', products: [line] }] }])
+          : await db.from('gavash_withdrawals').insert([{ id: Date.now(), date: today, products: [line] }]);
+        if (error) { alert('שגיאה בשמירה: ' + error.message); setMvSaving(false); return; }
+        if (sync) {
+          const key = `${prod.name}|${prod.kashrut || ''}`;
+          const trays = cartons * TRAYS_PER_CARTON;
+          setFrozenStock(prev => ({ ...prev, [key]: dir === 'in' ? Math.max(0, (Number(prev[key]) || 0) - trays) : (Number(prev[key]) || 0) + trays }));
+          db.from('frozen_stock_log').insert([{ data: { action: dir === 'in' ? 'העברה לגב"ש' : 'החזרה מגב"ש', user: appUser?.username || '—', product: prod.name, kashrut: prod.kashrut || '', trays, cartons, date: today, timestamp: new Date().toISOString() } }]).then(checkSave('יומן מלאי'));
+        }
+        await loadData(true);
+        setMvSaving(false);
+        setMv(null);
       };
 
       const nextDocNumber = useMemo(() => {
@@ -7867,7 +7920,10 @@ setTimeout(function(){
                       <button className="so-btn primary" onClick={saveGvEdits} disabled={gvEditSaving}><LineIcon name="check" />{gvEditSaving ? 'שומר...' : 'שמירה'}</button>
                     </>
                   ) : (
-                    <button className="so-btn" onClick={enterGvEdit}><LineIcon name="edit" />עדכון ידני</button>
+                    <>
+                      <button className="so-btn primary" onClick={() => openMove()}><LineIcon name="plus" />הוספת מוצר</button>
+                      <button className="so-btn" onClick={enterGvEdit}><LineIcon name="edit" />עדכון ידני</button>
+                    </>
                   )}
                   <button className="so-btn" onClick={exportInventoryStatePdf}><LineIcon name="download" />PDF</button>
                   {appUser?.is_admin && (
@@ -7875,6 +7931,12 @@ setTimeout(function(){
                   )}
                 </div>
               }
+              renderActions={gvEditMode ? null : (item, balance) => (
+                <div className="so-gvact">
+                  <button className="so-btn sm" onClick={() => openMove(item, 'in')}>כניסה</button>
+                  <button className="so-btn sm" onClick={() => openMove(item, 'out')} disabled={balance <= 0}>משיכה</button>
+                </div>
+              )}
               renderBalance={gvEditMode ? (item, balance) => {
                 const editKey = (item.sku || item.name) + '|' + (item.kashrut || '') + '|' + (item.dateType || '');
                 return (
@@ -7885,6 +7947,55 @@ setTimeout(function(){
                 );
               } : null}
             />
+          )}
+
+          {mv && (
+            <div className="so-modal-bg" onClick={() => !mvSaving && setMv(null)}>
+              <div className="so-modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+                <div className="so-modal-h"><h2>{mv.dir === 'in' ? 'כניסה לקירור גב"ש' : 'משיכה מקירור גב"ש'}</h2></div>
+                <div className="so-modal-b">
+                  <div className="so-seg" role="tablist">
+                    <button role="tab" aria-selected={mv.dir === 'in'} onClick={() => setMv(m => ({ ...m, dir: 'in' }))}>⬇ כניסה</button>
+                    <button role="tab" aria-selected={mv.dir === 'out'} onClick={() => setMv(m => ({ ...m, dir: 'out' }))}>⬆ משיכה</button>
+                  </div>
+                  {mv.prod ? (
+                    <div className="so-gvprod">
+                      <div><b>{mv.prod.name}</b>{mv.prod.dateType && <span className="so-mark">{mv.prod.dateType}</span>}
+                        <small> · {mv.prod.kashrut || 'ללא כשרות'} · מק״ט {mv.prod.sku || '—'}</small></div>
+                      <small>בגב"ש עכשיו: <b>{gvBalOf(mv.prod)}</b> · בקירור סופר עוף: <b>{storeCartonsOf(mv.prod)}</b> קרטונים</small>
+                      <button className="so-btn sm" onClick={() => setMv(m => ({ ...m, prod: null, q: '' }))}>החלפת מוצר</button>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="so-search"><LineIcon name="search" />
+                        <input autoFocus type="search" placeholder="שם מוצר או מק״ט" value={mv.q} onChange={e => setMv(m => ({ ...m, q: e.target.value }))} aria-label="חיפוש מוצר" />
+                      </label>
+                      {mvMatches.length > 0 && (
+                        <div className="so-gvlist">
+                          {mvMatches.map((p, i) => (
+                            <button key={(p.sku || p.name) + '|' + p.kashrut + i} onClick={() => setMv(m => ({ ...m, prod: { sku: p.sku ? String(p.sku) : '', name: p.name, kashrut: p.kashrut || '', dateType: '' }, q: '' }))}>
+                              <b>{p.name}</b><small>{p.kashrut || 'ללא כשרות'} · {p.sku || '—'}</small>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {mv.q.trim() && mvMatches.length === 0 && <small>לא נמצא מוצר. אפשר להוסיף מוצרים ב"ניהול רשימות".</small>}
+                    </div>
+                  )}
+                  <label className="lead">כמות קרטונים
+                    <input type="number" min="1" step="1" inputMode="numeric" className="so-baledit" style={{ marginInlineStart: '.6rem' }}
+                      value={mv.cartons} onChange={e => setMv(m => ({ ...m, cartons: e.target.value }))}
+                      onKeyDown={e => { if (e.key === 'Enter') saveMove(); }} />
+                  </label>
+                  <label className="so-showzero"><input type="checkbox" checked={mv.syncStore} onChange={e => setMv(m => ({ ...m, syncStore: e.target.checked }))} />
+                    {mv.dir === 'in' ? 'להוריד גם מקירור סופר עוף' : 'להוסיף גם לקירור סופר עוף'}</label>
+                </div>
+                <div className="so-modal-f" style={{ gap: '.6rem' }}>
+                  <button className="so-btn" onClick={() => setMv(null)} disabled={mvSaving}>ביטול</button>
+                  <button className="so-btn primary" onClick={saveMove} disabled={mvSaving || !mv.prod || !(parseInt(mv.cartons) > 0)}><LineIcon name="check" />{mvSaving ? 'שומר...' : 'שמירה'}</button>
+                </div>
+              </div>
+            </div>
           )}
         </div>
       );
@@ -9441,7 +9552,7 @@ setTimeout(function(){
           case 'beit-shemesh':
             return <BeitShemeshView frozenProductsList={frozenProductsList} companyVat={companyVat} scrollToTop={scrollToTop} kashrutList={kashrutList} />;
           case 'gavash':
-            return <GavashView frozenProductsList={frozenProductsList} companyVat={companyVat} scrollToTop={scrollToTop} kashrutList={kashrutList} appUser={appUser} />;
+            return <GavashView frozenProductsList={frozenProductsList} companyVat={companyVat} scrollToTop={scrollToTop} kashrutList={kashrutList} appUser={appUser} frozenStock={frozenStock} setFrozenStock={setFrozenStock} />;
           case 'packaging':
             return <PackagingView appUser={appUser} />;
           case 'settings':
