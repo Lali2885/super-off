@@ -7615,9 +7615,8 @@ setTimeout(function(){
         <div className="animate-in fade-in duration-300 pb-10">
           <div className="so-coldhead">
             <div className="so-seg" role="tablist">
-              {[['inventory', 'מצב מלאי', 'box', null], ['exits', 'תעודות יציאה', 'truck', shipments.length], ['withdrawals', 'תעודות משיכה', 'archive', withdrawals.length]].map(([id, label, ic, n]) => (
-                <button key={id} role="tab" aria-selected={bsTab === id} onClick={() => setBsTab(id)}><LineIcon name={ic} />{label}{n != null && <span className="cnt">{n}</span>}</button>
-              ))}
+              {/* תעודות יציאה/משיכה בוטלו (12.26) — כניסה ומשיכה רק דרך מצב המלאי. הנתונים הישנים נשמרים ונספרים במלאי */}
+              <button role="tab" aria-selected={true}><LineIcon name="box" />מצב מלאי</button>
             </div>
             <button className="so-btn" onClick={() => loadData(true)}><LineIcon name="refresh" />רענון</button>
           </div>
@@ -7911,7 +7910,7 @@ setTimeout(function(){
               shortName='גב"ש'
               kashrutList={kashrutList}
               showAll={gvEditMode}
-              note={<>מחושב אוטומטית: יציאות פחות משיכות{lastReset && <span style={{ color: '#991B1B', fontWeight: 700 }}> · מאז איפוס אחרון ({fmtDate(lastReset.date)})</span>}{gvEditMode && <b> · מצב עדכון ידני: שני את היתרות ולחצי "שמירה"</b>}</>}
+              note={<>מחושב אוטומטית: כניסות פחות משיכות{lastReset && <span style={{ color: '#991B1B', fontWeight: 700 }}> · מאז איפוס אחרון ({fmtDate(lastReset.date)})</span>}{gvEditMode && <b> · מצב עדכון ידני: שני את היתרות ולחצי "שמירה"</b>}</>}
               actions={
                 <div className="so-actions">
                   {gvEditMode ? (
