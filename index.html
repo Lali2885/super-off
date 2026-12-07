@@ -7361,6 +7361,7 @@ setTimeout(function(){
       const addRow = (p) => {
         const row = { sku: p.sku ? String(p.sku) : '', name: p.name, kashrut: p.kashrut || '', dateType: '', totalIn: 0, totalOut: 0, pinned: true };
         setPendingRows(prev => prev.some(r => rowKey(r) === rowKey(row)) ? prev : [...prev, row]);
+        setGvK(row.kashrut || '-'); setGvCat('הכל'); setGvSearch('');
         setAddOpen(false); setAddQ('');
         setTimeout(() => {
           const el = document.querySelector(`input[data-gv-row="${CSS.escape(rowKey(row))}"]`);
@@ -7373,6 +7374,27 @@ setTimeout(function(){
         const have = new Set(inventoryMap.map(rowKey));
         return [...base, ...pendingRows.filter(r => !have.has(rowKey(r)))];
       }, [inventoryMap, pendingRows]);
+
+      // ── תצוגה כמו במלאי הכללי: לשוניות כשרות, מסגרת עם סה"כ, קטגוריות ──
+      const [gvK, setGvK] = useState(null);
+      const [gvSearch, setGvSearch] = useState('');
+      const [gvCat, setGvCat] = useState('הכל');
+      const gvBal = (it) => (Number(it.totalIn) || 0) - (Number(it.totalOut) || 0);
+      const gvKOf = (it) => it.kashrut || '-';
+      const gvVisible = tableItems.filter(it => gvEditMode || it.pinned || gvBal(it) !== 0);
+      const gvKPresent = [...new Set(gvVisible.map(gvKOf))];
+      const gvKTabs = [...kashrutList.map(k => k.name).filter(n => gvKPresent.includes(n)), ...gvKPresent.filter(n => !kashrutList.some(k => k.name === n))];
+      const gvActiveK = gvKTabs.includes(gvK) ? gvK : (gvKTabs[0] || null);
+      const gvKLabel = (k) => k === '-' ? 'ללא כשרות' : (kStyle(k).label || k);
+      const gvTotalOf = (k) => tableItems.filter(it => gvKOf(it) === k).reduce((sm, it) => sm + gvBal(it), 0);
+      const gvCatOf = (it) => { const fp = frozenProductsList.find(p => p.name === it.name && (p.kashrut || '') === (it.kashrut || '')); return (fp && fp.category) || getProductCategory(it.name); };
+      const gvInK = gvVisible.filter(it => gvKOf(it) === gvActiveK);
+      const gvQ = gvSearch.trim();
+      const gvShown = gvInK.filter(it => (gvCat === 'הכל' || gvCatOf(it) === gvCat) && (!gvQ || gvQ.split(/\s+/).every(t => (it.name || '').includes(t) || String(it.sku || '').includes(t))));
+      const gvCatGroups = {}; gvInK.forEach(it => { (gvCatGroups[gvCatOf(it)] = gvCatGroups[gvCatOf(it)] || []).push(it); });
+      const gvCatsHere = getCats(gvCatGroups);
+      const gvShownGroups = {}; gvShown.forEach(it => { (gvShownGroups[gvCatOf(it)] = gvShownGroups[gvCatOf(it)] || []).push(it); });
+      const gvBySku = (a, b) => { const sa = String(a.sku || ''), sb = String(b.sku || ''); if (!sa && !sb) return 0; if (!sa) return 1; if (!sb) return -1; return sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' }); };
 
       // מחזיר false אם אי אפשר (כדי שהמעבר לשורה הבאה לא יקרה)
       const applyQuick = (item, dir) => {
@@ -7919,13 +7941,38 @@ setTimeout(function(){
 
           {/* ══ TAB: מצב מלאי ══ */}
           {bsTab === 'inventory' && (
-            <ColdStockTable
-              items={tableItems}
-              shortName='גב"ש'
-              kashrutList={kashrutList}
-              showAll={gvEditMode}
-              note={<>מחושב אוטומטית: כניסות פחות משיכות{lastReset && <span style={{ color: '#991B1B', fontWeight: 700 }}> · מאז איפוס אחרון ({fmtDate(lastReset.date)})</span>}{gvEditMode ? <b> · מצב עדכון ידני: שני את היתרות ולחצי "שמירה"</b> : <> · מקלידים קרטונים ב"כניסה" או "משיכה" ולוחצים Enter. כניסה לגב"ש מורידה מקירור סופר עוף, משיכה מוסיפה לו</>}</>}
-              actions={
+            <div className="flex flex-col gap-4">
+              {gvKTabs.length > 1 && (
+                <div className="so-ktabs" role="tablist" aria-label="בחירת כשרות">
+                  {gvKTabs.map(name => (
+                    <button key={name} className="so-ktab" role="tab" aria-selected={name === gvActiveK} style={kVars(name)}
+                      onClick={() => { setGvK(name); setGvCat('הכל'); }}>
+                      <span className="so-kletter">{kStyle(name).l}</span>
+                      <span>{gvKLabel(name)}<br /><small>{gvTotalOf(name)} קרטונים</small></span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <section className="so-kframe" style={gvActiveK ? kVars(gvActiveK) : undefined}>
+                <div className="so-kband">
+                  {gvActiveK && <span className="so-kletter">{kStyle(gvActiveK).l}</span>}
+                  <h2>מלאי גב״ש{gvActiveK ? ' ' + gvKLabel(gvActiveK) : ''}</h2>
+                  <span className="tot">סה״כ <b>{gvActiveK ? gvTotalOf(gvActiveK) : 0}</b> קרטונים</span>
+                </div>
+                <div className="so-tools">
+                  <label className="so-search"><LineIcon name="search" />
+                    <input type="search" placeholder="חיפוש מוצר או מק״ט" value={gvSearch} onChange={e => setGvSearch(e.target.value)} aria-label="חיפוש מוצר" />
+                  </label>
+                  {gvCatsHere.length > 1 && (
+                    <div className="so-cats">
+                      <button className="so-cat" aria-pressed={gvCat === 'הכל'} onClick={() => setGvCat('הכל')}>הכל <span className="n">{gvInK.length}</span></button>
+                      {gvCatsHere.map(c => (
+                        <button key={c} className="so-cat" aria-pressed={gvCat === c} onClick={() => setGvCat(c)}>
+                          <LineIcon name={c} />{c} <span className="n">{gvCatGroups[c].length}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 <div className="so-actions">
                   {gvEditMode ? (
                     <>
@@ -7943,38 +7990,64 @@ setTimeout(function(){
                     <button className="so-btn danger" onClick={resetGvInventory} disabled={gvResetting || gvEditMode}><LineIcon name="refresh" />{gvResetting ? 'מאפס...' : 'איפוס מלאי'}</button>
                   )}
                 </div>
-              }
-              renderActions={gvEditMode ? null : (item, balance) => {
-                const k = rowKey(item);
-                return (
-                  <div className="so-quick">
-                    <label className="so-qbox in">
-                      <span>כניסה</span>
-                      <input type="number" min="0" step="1" enterKeyHint="done" value={qIn[k] || ''} placeholder="0"
-                        aria-label={`כניסה — ${item.name}`} data-gv-row={k}
-                        onChange={e => setQIn(prev => ({ ...prev, [k]: e.target.value }))}
-                        data-stock-col="gv-entry" onKeyDown={e => stockCellKeyDown(e, 'gv-entry', () => applyQuick(item, 'in'))} />
-                    </label>
-                    <label className="so-qbox out">
-                      <span>משיכה</span>
-                      <input type="number" min="0" step="1" enterKeyHint="done" value={qOut[k] || ''} placeholder="0"
-                        aria-label={`משיכה — ${item.name}`}
-                        onChange={e => setQOut(prev => ({ ...prev, [k]: e.target.value }))}
-                        data-stock-col="gv-withdraw" onKeyDown={e => stockCellKeyDown(e, 'gv-withdraw', () => applyQuick(item, 'out'))} />
-                    </label>
-                  </div>
-                );
-              }}
-              renderBalance={gvEditMode ? (item, balance) => {
-                const editKey = (item.sku || item.name) + '|' + (item.kashrut || '') + '|' + (item.dateType || '');
-                return (
-                  <input type="number" min="0" step="1"
-                    value={gvEditValues[editKey] ?? balance}
-                    onChange={e => setGvEditValues(prev => ({ ...prev, [editKey]: Math.max(0, parseInt(e.target.value) || 0) }))}
-                    className="so-baledit" aria-label={`יתרה — ${item.name}`} />
-                );
-              } : null}
-            />
+                </div>
+                <div className="so-tbl-wrap">
+                  <table className="so-tbl">
+                    <thead><tr>
+                      <th>מוצר</th>
+                      {!gvEditMode && <th>עדכון מהיר (קרטונים)</th>}
+                      <th>יתרה בגב״ש</th><th>קירור סופר עוף</th>
+                    </tr></thead>
+                    <tbody>
+                      {getCats(gvShownGroups).map(cat => (
+                        <React.Fragment key={cat}>
+                          <tr className="so-catrow"><td colSpan={gvEditMode ? 3 : 4}><LineIcon name={cat} />{cat} · {gvShownGroups[cat].length} מוצרים</td></tr>
+                          {[...gvShownGroups[cat]].sort(gvBySku).map(item => {
+                            const k = rowKey(item);
+                            const b = gvBal(item);
+                            const main = storeCartonsOf(item);
+                            return (
+                              <tr key={k} className={b < 0 ? 'low m' : 'm'}>
+                                <td className="c-name"><div className="so-pname"><LineIcon name={cat} /><div><b>{item.name}</b>{item.dateType && <span className="so-mark">{item.dateType}</span>}<small>{item.sku ? 'מק״ט ' + item.sku : 'ללא מק״ט'}</small></div></div></td>
+                                {!gvEditMode && (
+                                  <td className="c-quick"><div className="so-quick">
+                                    <label className="so-qbox in">
+                                      <span>כניסה</span>
+                                      <input type="number" min="0" step="1" enterKeyHint="done" value={qIn[k] || ''} placeholder="0"
+                                        aria-label={`כניסה — ${item.name}`} data-gv-row={k}
+                                        onChange={e => setQIn(prev => ({ ...prev, [k]: e.target.value }))}
+                                        data-stock-col="gv-entry" onKeyDown={e => stockCellKeyDown(e, 'gv-entry', () => applyQuick(item, 'in'))} />
+                                    </label>
+                                    <label className="so-qbox out">
+                                      <span>משיכה</span>
+                                      <input type="number" min="0" step="1" enterKeyHint="done" value={qOut[k] || ''} placeholder="0"
+                                        aria-label={`משיכה — ${item.name}`}
+                                        onChange={e => setQOut(prev => ({ ...prev, [k]: e.target.value }))}
+                                        data-stock-col="gv-withdraw" onKeyDown={e => stockCellKeyDown(e, 'gv-withdraw', () => applyQuick(item, 'out'))} />
+                                    </label>
+                                  </div></td>
+                                )}
+                                <td className="c-total">
+                                  {gvEditMode ? (
+                                    <input type="number" min="0" step="1"
+                                      value={gvEditValues[k] ?? b}
+                                      onChange={e => setGvEditValues(prev => ({ ...prev, [k]: Math.max(0, parseInt(e.target.value) || 0) }))}
+                                      className="so-baledit" aria-label={`יתרה — ${item.name}`} />
+                                  ) : (<><span className="so-total">{b}</span>{b < 0 && <span className="so-lowtag">חריגה</span>}</>)}
+                                </td>
+                                <td className="c-cold c-main" data-label="סופר עוף"><span className={`so-num ${main ? '' : 'zero'}`}>{main}</span></td>
+                              </tr>
+                            );
+                          })}
+                        </React.Fragment>
+                      ))}
+                      {gvShown.length === 0 && <tr><td colSpan={gvEditMode ? 3 : 4} className="so-empty">{gvVisible.length === 0 ? 'אין כרגע מלאי בגב״ש — לחצי "הוספת מוצר"' : 'לא נמצאו מוצרים'}</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+              <p className="text-xs text-center" style={{ color: 'var(--muted)' }}>מחושב אוטומטית: כניסות פחות משיכות{lastReset && <span style={{ color: '#991B1B', fontWeight: 700 }}> · מאז איפוס אחרון ({fmtDate(lastReset.date)})</span>}{gvEditMode ? <b> · מצב עדכון ידני: שני את היתרות ולחצי "שמירה"</b> : <> · מקלידים קרטונים ב"כניסה" או "משיכה" ולוחצים Enter. כניסה לגב"ש מורידה מקירור סופר עוף, משיכה מוסיפה לו</>}</p>
+            </div>
           )}
 
           {addOpen && (
