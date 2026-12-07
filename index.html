@@ -5961,7 +5961,7 @@ setTimeout(function(){
       const kNames = [...kashrutList.map(k => k.name).filter(n => present.includes(n)), ...present.filter(n => !kashrutList.some(k => k.name === n))];
       const sumBal = (arr) => arr.reduce((s, it) => s + bal(it), 0);
       const qq = q.trim();
-      const rows = items.filter(it => (showAll || showZero || bal(it) !== 0)
+      const rows = items.filter(it => (showAll || showZero || it.pinned || bal(it) !== 0)
         && (kf === 'הכל' || kOf(it) === kf)
         && (!qq || qq.split(/\s+/).every(t => (it.name || '').includes(t) || (it.sku || '').includes(t))));
       const kLabel = (k) => k === '-' ? 'ללא כשרות' : (kStyle(k).label || k);
@@ -7346,47 +7346,61 @@ setTimeout(function(){
 
       // ── כניסה / משיכה מהירה (כמו במלאי הכללי) — מעדכן גם את קירור סופר עוף ──
       // כניסה לגב"ש = הסחורה יוצאת מקירור סופר עוף (יורד שם). משיכה מגב"ש = הסחורה חוזרת לקירור סופר עוף (עולה שם)
-      const [mv, setMv] = useState(null); // { prod:{sku,name,kashrut,dateType}|null, dir:'in'|'out', cartons:'', q:'', syncStore:true }
-      const [mvSaving, setMvSaving] = useState(false);
-      const openMove = (prod = null, dir = 'in') => setMv({ prod, dir, cartons: '', q: '', syncStore: true });
-      const gvBalOf = (prod) => {
-        if (!prod) return 0;
-        const k = (prod.sku || prod.name) + '|' + (prod.kashrut || '') + '|' + (prod.dateType || '');
-        const it = inventoryMap.find(i => (i.sku || i.name) + '|' + (i.kashrut || '') + '|' + (i.dateType || '') === k);
-        return it ? it.totalIn - it.totalOut : 0;
-      };
+      const rowKey = (it) => (it.sku || it.name) + '|' + (it.kashrut || '') + '|' + (it.dateType || '');
+      const [qIn, setQIn] = useState({});
+      const [qOut, setQOut] = useState({});
+      const [pendingRows, setPendingRows] = useState([]); // מוצרים שנוספו ב-➕ ועדיין אין להם יתרה
+      const [addOpen, setAddOpen] = useState(false);
+      const [addQ, setAddQ] = useState('');
       const storeCartonsOf = (prod) => prod ? Math.floor((Number(frozenStock[`${prod.name}|${prod.kashrut || ''}`]) || 0) / TRAYS_PER_CARTON) : 0;
-      const mvMatches = useMemo(() => {
-        const qq = (mv?.q || '').trim();
-        if (!mv || mv.prod || !qq) return [];
+      const addMatches = useMemo(() => {
+        const qq = addQ.trim();
+        if (!qq) return [];
         return frozenProductsList.filter(p => qq.split(/\s+/).every(t => (p.name || '').includes(t) || String(p.sku || '').includes(t))).slice(0, 12);
-      }, [mv, frozenProductsList]);
-      const saveMove = async () => {
-        if (!mv?.prod) { alert('נא לבחור מוצר'); return; }
-        const cartons = parseInt(mv.cartons) || 0;
-        if (cartons <= 0) { alert('נא להזין כמות קרטונים'); return; }
-        const { prod, dir } = mv;
-        if (dir === 'out' && cartons > gvBalOf(prod)) { alert(`אי אפשר למשוך ${cartons} קרטונים — בגב"ש יש רק ${gvBalOf(prod)}`); return; }
-        const sync = mv.syncStore && typeof setFrozenStock === 'function';
-        if (sync && dir === 'in' && cartons > storeCartonsOf(prod)
-          && !window.confirm(`בקירור סופר עוף רשומים רק ${storeCartonsOf(prod)} קרטונים של ${prod.name}.\nלהמשיך? המלאי שם ירד ל-0.`)) return;
-        setMvSaving(true);
-        const line = { id: Date.now(), name: prod.name, kashrut: prod.kashrut || '', cartons };
-        if (prod.sku) line.sku = String(prod.sku);
-        if (prod.dateType) line.dateType = prod.dateType;
-        const { error } = dir === 'in'
-          ? await db.from('gavash_shipments').insert([{ id: Date.now(), date: today, pallets: [{ id: Date.now() + 1, number: 'כניסה מהירה', products: [line] }] }])
-          : await db.from('gavash_withdrawals').insert([{ id: Date.now(), date: today, products: [line] }]);
-        if (error) { alert('שגיאה בשמירה: ' + error.message); setMvSaving(false); return; }
-        if (sync) {
-          const key = `${prod.name}|${prod.kashrut || ''}`;
-          const trays = cartons * TRAYS_PER_CARTON;
-          setFrozenStock(prev => ({ ...prev, [key]: dir === 'in' ? Math.max(0, (Number(prev[key]) || 0) - trays) : (Number(prev[key]) || 0) + trays }));
-          db.from('frozen_stock_log').insert([{ data: { action: dir === 'in' ? 'העברה לגב"ש' : 'החזרה מגב"ש', user: appUser?.username || '—', product: prod.name, kashrut: prod.kashrut || '', trays, cartons, date: today, timestamp: new Date().toISOString() } }]).then(checkSave('יומן מלאי'));
-        }
-        await loadData(true);
-        setMvSaving(false);
-        setMv(null);
+      }, [addQ, frozenProductsList]);
+      const addRow = (p) => {
+        const row = { sku: p.sku ? String(p.sku) : '', name: p.name, kashrut: p.kashrut || '', dateType: '', totalIn: 0, totalOut: 0, pinned: true };
+        setPendingRows(prev => prev.some(r => rowKey(r) === rowKey(row)) ? prev : [...prev, row]);
+        setAddOpen(false); setAddQ('');
+        setTimeout(() => {
+          const el = document.querySelector(`input[data-gv-row="${CSS.escape(rowKey(row))}"]`);
+          if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+        }, 80);
+      };
+      const tableItems = useMemo(() => {
+        const keys = new Set(pendingRows.map(rowKey));
+        const base = inventoryMap.map(it => keys.has(rowKey(it)) ? { ...it, pinned: true } : it);
+        const have = new Set(inventoryMap.map(rowKey));
+        return [...base, ...pendingRows.filter(r => !have.has(rowKey(r)))];
+      }, [inventoryMap, pendingRows]);
+
+      // מחזיר false אם אי אפשר (כדי שהמעבר לשורה הבאה לא יקרה)
+      const applyQuick = (item, dir) => {
+        const k = rowKey(item);
+        const cartons = parseInt((dir === 'in' ? qIn : qOut)[k]) || 0;
+        if (cartons <= 0) return;
+        const balance = (item.totalIn || 0) - (item.totalOut || 0);
+        if (dir === 'out' && cartons > balance) { alert(`אי אפשר למשוך ${cartons} קרטונים — בגב"ש יש רק ${balance}`); return false; }
+        if (dir === 'in' && cartons > storeCartonsOf(item)
+          && !window.confirm(`בקירור סופר עוף רשומים רק ${storeCartonsOf(item)} קרטונים של ${item.name}.\nלהמשיך? המלאי שם ירד ל-0.`)) return false;
+        (dir === 'in' ? setQIn : setQOut)(prev => ({ ...prev, [k]: '' }));
+        (async () => {
+          const line = { id: Date.now(), name: item.name, kashrut: item.kashrut || '', cartons };
+          if (item.sku) line.sku = String(item.sku);
+          if (item.dateType) line.dateType = item.dateType;
+          const { error } = dir === 'in'
+            ? await db.from('gavash_shipments').insert([{ id: Date.now(), date: today, pallets: [{ id: Date.now() + 1, number: 'כניסה מהירה', products: [line] }] }])
+            : await db.from('gavash_withdrawals').insert([{ id: Date.now(), date: today, products: [line] }]);
+          if (error) { alert('שגיאה בשמירה: ' + error.message); return; }
+          if (typeof setFrozenStock === 'function') {
+            const key = `${item.name}|${item.kashrut || ''}`;
+            const trays = cartons * TRAYS_PER_CARTON;
+            setFrozenStock(prev => ({ ...prev, [key]: dir === 'in' ? Math.max(0, (Number(prev[key]) || 0) - trays) : (Number(prev[key]) || 0) + trays }));
+            db.from('frozen_stock_log').insert([{ data: { action: dir === 'in' ? 'העברה לגב"ש' : 'החזרה מגב"ש', user: appUser?.username || '—', product: item.name, kashrut: item.kashrut || '', trays, cartons, date: today, timestamp: new Date().toISOString() } }]).then(checkSave('יומן מלאי'));
+          }
+          await loadData(true);
+          if (dir === 'in') setPendingRows(prev => prev.filter(r => rowKey(r) !== k));
+        })();
       };
 
       const nextDocNumber = useMemo(() => {
@@ -7906,11 +7920,11 @@ setTimeout(function(){
           {/* ══ TAB: מצב מלאי ══ */}
           {bsTab === 'inventory' && (
             <ColdStockTable
-              items={inventoryMap}
+              items={tableItems}
               shortName='גב"ש'
               kashrutList={kashrutList}
               showAll={gvEditMode}
-              note={<>מחושב אוטומטית: כניסות פחות משיכות{lastReset && <span style={{ color: '#991B1B', fontWeight: 700 }}> · מאז איפוס אחרון ({fmtDate(lastReset.date)})</span>}{gvEditMode && <b> · מצב עדכון ידני: שני את היתרות ולחצי "שמירה"</b>}</>}
+              note={<>מחושב אוטומטית: כניסות פחות משיכות{lastReset && <span style={{ color: '#991B1B', fontWeight: 700 }}> · מאז איפוס אחרון ({fmtDate(lastReset.date)})</span>}{gvEditMode ? <b> · מצב עדכון ידני: שני את היתרות ולחצי "שמירה"</b> : <> · מקלידים קרטונים ב"כניסה" או "משיכה" ולוחצים Enter. כניסה לגב"ש מורידה מקירור סופר עוף, משיכה מוסיפה לו</>}</>}
               actions={
                 <div className="so-actions">
                   {gvEditMode ? (
@@ -7920,7 +7934,7 @@ setTimeout(function(){
                     </>
                   ) : (
                     <>
-                      <button className="so-btn primary" onClick={() => openMove()}><LineIcon name="plus" />הוספת מוצר</button>
+                      <button className="so-btn primary" onClick={() => setAddOpen(true)}><LineIcon name="plus" />הוספת מוצר</button>
                       <button className="so-btn" onClick={enterGvEdit}><LineIcon name="edit" />עדכון ידני</button>
                     </>
                   )}
@@ -7930,12 +7944,27 @@ setTimeout(function(){
                   )}
                 </div>
               }
-              renderActions={gvEditMode ? null : (item, balance) => (
-                <div className="so-gvact">
-                  <button className="so-btn sm" onClick={() => openMove(item, 'in')}>כניסה</button>
-                  <button className="so-btn sm" onClick={() => openMove(item, 'out')} disabled={balance <= 0}>משיכה</button>
-                </div>
-              )}
+              renderActions={gvEditMode ? null : (item, balance) => {
+                const k = rowKey(item);
+                return (
+                  <div className="so-quick">
+                    <label className="so-qbox in">
+                      <span>כניסה</span>
+                      <input type="number" min="0" step="1" enterKeyHint="done" value={qIn[k] || ''} placeholder="0"
+                        aria-label={`כניסה — ${item.name}`} data-gv-row={k}
+                        onChange={e => setQIn(prev => ({ ...prev, [k]: e.target.value }))}
+                        data-stock-col="gv-entry" onKeyDown={e => stockCellKeyDown(e, 'gv-entry', () => applyQuick(item, 'in'))} />
+                    </label>
+                    <label className="so-qbox out">
+                      <span>משיכה</span>
+                      <input type="number" min="0" step="1" enterKeyHint="done" value={qOut[k] || ''} placeholder="0"
+                        aria-label={`משיכה — ${item.name}`}
+                        onChange={e => setQOut(prev => ({ ...prev, [k]: e.target.value }))}
+                        data-stock-col="gv-withdraw" onKeyDown={e => stockCellKeyDown(e, 'gv-withdraw', () => applyQuick(item, 'out'))} />
+                    </label>
+                  </div>
+                );
+              }}
               renderBalance={gvEditMode ? (item, balance) => {
                 const editKey = (item.sku || item.name) + '|' + (item.kashrut || '') + '|' + (item.dateType || '');
                 return (
@@ -7948,51 +7977,28 @@ setTimeout(function(){
             />
           )}
 
-          {mv && (
-            <div className="so-modal-bg" onClick={() => !mvSaving && setMv(null)}>
+          {addOpen && (
+            <div className="so-modal-bg" onClick={() => setAddOpen(false)}>
               <div className="so-modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
-                <div className="so-modal-h"><h2>{mv.dir === 'in' ? 'כניסה לקירור גב"ש' : 'משיכה מקירור גב"ש'}</h2></div>
+                <div className="so-modal-h"><h2>הוספת מוצר לקירור גב"ש</h2></div>
                 <div className="so-modal-b">
-                  <div className="so-seg" role="tablist">
-                    <button role="tab" aria-selected={mv.dir === 'in'} onClick={() => setMv(m => ({ ...m, dir: 'in' }))}>⬇ כניסה</button>
-                    <button role="tab" aria-selected={mv.dir === 'out'} onClick={() => setMv(m => ({ ...m, dir: 'out' }))}>⬆ משיכה</button>
-                  </div>
-                  {mv.prod ? (
-                    <div className="so-gvprod">
-                      <div><b>{mv.prod.name}</b>{mv.prod.dateType && <span className="so-mark">{mv.prod.dateType}</span>}
-                        <small> · {mv.prod.kashrut || 'ללא כשרות'} · מק״ט {mv.prod.sku || '—'}</small></div>
-                      <small>בגב"ש עכשיו: <b>{gvBalOf(mv.prod)}</b> · בקירור סופר עוף: <b>{storeCartonsOf(mv.prod)}</b> קרטונים</small>
-                      <button className="so-btn sm" onClick={() => setMv(m => ({ ...m, prod: null, q: '' }))}>החלפת מוצר</button>
-                    </div>
-                  ) : (
-                    <div>
-                      <label className="so-search"><LineIcon name="search" />
-                        <input autoFocus type="search" placeholder="שם מוצר או מק״ט" value={mv.q} onChange={e => setMv(m => ({ ...m, q: e.target.value }))} aria-label="חיפוש מוצר" />
-                      </label>
-                      {mvMatches.length > 0 && (
-                        <div className="so-gvlist">
-                          {mvMatches.map((p, i) => (
-                            <button key={(p.sku || p.name) + '|' + p.kashrut + i} onClick={() => setMv(m => ({ ...m, prod: { sku: p.sku ? String(p.sku) : '', name: p.name, kashrut: p.kashrut || '', dateType: '' }, q: '' }))}>
-                              <b>{p.name}</b><small>{p.kashrut || 'ללא כשרות'} · {p.sku || '—'}</small>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      {mv.q.trim() && mvMatches.length === 0 && <small>לא נמצא מוצר. אפשר להוסיף מוצרים ב"ניהול רשימות".</small>}
+                  <label className="so-search"><LineIcon name="search" />
+                    <input autoFocus type="search" placeholder="שם מוצר או מק״ט" value={addQ} onChange={e => setAddQ(e.target.value)} aria-label="חיפוש מוצר"
+                      onKeyDown={e => { if (e.key === 'Enter' && addMatches.length) addRow(addMatches[0]); }} />
+                  </label>
+                  {addMatches.length > 0 && (
+                    <div className="so-gvlist">
+                      {addMatches.map((p, i) => (
+                        <button key={(p.sku || p.name) + '|' + p.kashrut + i} onClick={() => addRow(p)}>
+                          <b>{p.name}</b><small>{p.kashrut || 'ללא כשרות'} · {p.sku || '—'}</small>
+                        </button>
+                      ))}
                     </div>
                   )}
-                  <label className="lead">כמות קרטונים
-                    <input type="number" min="1" step="1" inputMode="numeric" className="so-baledit" style={{ marginInlineStart: '.6rem' }}
-                      value={mv.cartons} onChange={e => setMv(m => ({ ...m, cartons: e.target.value }))}
-                      onKeyDown={e => { if (e.key === 'Enter') saveMove(); }} />
-                  </label>
-                  <label className="so-showzero"><input type="checkbox" checked={mv.syncStore} onChange={e => setMv(m => ({ ...m, syncStore: e.target.checked }))} />
-                    {mv.dir === 'in' ? 'להוריד גם מקירור סופר עוף' : 'להוסיף גם לקירור סופר עוף'}</label>
+                  {addQ.trim() && addMatches.length === 0 && <small>לא נמצא מוצר. אפשר להוסיף מוצרים ב"ניהול רשימות".</small>}
+                  <small style={{ color: 'var(--muted)' }}>המוצר יתווסף כשורה בטבלה — ואז מקלידים כמות ב"כניסה" או "משיכה" ולוחצים Enter</small>
                 </div>
-                <div className="so-modal-f" style={{ gap: '.6rem' }}>
-                  <button className="so-btn" onClick={() => setMv(null)} disabled={mvSaving}>ביטול</button>
-                  <button className="so-btn primary" onClick={saveMove} disabled={mvSaving || !mv.prod || !(parseInt(mv.cartons) > 0)}><LineIcon name="check" />{mvSaving ? 'שומר...' : 'שמירה'}</button>
-                </div>
+                <div className="so-modal-f"><button className="so-btn" onClick={() => setAddOpen(false)}>סגירה</button></div>
               </div>
             </div>
           )}
