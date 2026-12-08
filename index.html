@@ -1728,7 +1728,8 @@
             );
           })();
 
-      const LOW_CARTONS = 3; // סימון "נמוך" לתצוגה בלבד
+      const LOW_CARTONS = 3; // סימון "נמוך" לתצוגה בלבד — ברירת מחדל כשלמוצר לא הוגדר סף ב"ניהול רשימות"
+      const lowAtOf = (p) => { const n = Number(p.lowAt); return p.lowAt !== '' && p.lowAt != null && n >= 0 ? n : LOW_CARTONS; };
       const isFishTab = activeKashrut === 'כללי';
       const kTabs = [...kashrutList.map(k => k.name).filter(n => n !== 'כללי'), ...(fishProducts.length ? ['כללי'] : [])];
       const productsOf = (k) => k === 'כללי' ? fishProducts : frozenProductsList.filter(p => (p.kashrut || '') === k && p.storageTypes?.includes('frozen'));
@@ -1803,7 +1804,7 @@
                       <tr className="so-catrow"><td colSpan={hasQuick ? 6 : 5}><LineIcon name={cat} />{cat} · {shownGroups[cat].length} מוצרים</td></tr>
                       {[...shownGroups[cat]].sort(bySku).map(p => {
                         const b = balanceOf(p, activeKashrut);
-                        const low = b.main > 0 && b.main < LOW_CARTONS, out = b.main <= 0; // לפי קירור סופר עוף
+                        const low = b.main > 0 && b.main < lowAtOf(p), out = b.main <= 0; // לפי קירור סופר עוף
                         const tag = low ? <span className="so-lowtag">נמוך</span> : out ? <span className="so-outtag">אזל</span> : null;
                         const eC = Math.floor(getETrays(b.key) / TRAYS_PER_CARTON);
                         const wC = Math.floor(getWTrays(b.key) / TRAYS_PER_CARTON);
@@ -5614,12 +5615,13 @@ setTimeout(function(){
                   {colHeader('sku',      'מק"ט')}
                   {colHeader('kashrut',  'כשרות')}
                   {colHeader('storage',  'סוג מלאי')}
+                  <th className="text-right px-4 py-2.5 text-xs font-bold text-gray-500 whitespace-nowrap" title="מתחת לכמות הזו (קרטונים בקירור סופר עוף) המוצר מסומן נמוך במלאי הכללי">נמוך מתחת ל-</th>
                   <th className="px-4 py-2.5 w-10"></th>
                 </tr>
               </thead>
               <tbody>
                 {visibleCats.length === 0 && (
-                  <tr><td colSpan={6} className="p-8 text-center text-gray-400 text-sm">אין מוצרים התואמים לסינון הנבחר</td></tr>
+                  <tr><td colSpan={7} className="p-8 text-center text-gray-400 text-sm">אין מוצרים התואמים לסינון הנבחר</td></tr>
                 )}
                 {visibleCats.map(cat => {
                   const catItems = filtered.filter(p => p._cat === cat).sort((a, b) => {
@@ -5637,7 +5639,7 @@ setTimeout(function(){
                   return (
                     <React.Fragment key={cat}>
                       <tr className="so-catrow clickable" onClick={() => setCollapsedCats(prev => ({ ...prev, [cat]: !(prev[cat] !== false) }))}>
-                        <td colSpan={6}>
+                        <td colSpan={7}>
                           <div className="flex items-center gap-2">
                             <LineIcon name={cat} />{cat}
                             <span className="so-catn">{catItems.length} פריטים</span>
@@ -5691,6 +5693,16 @@ setTimeout(function(){
                                 );
                               })}
                             </div>
+                          </td>
+                          <td className="px-4 py-2">
+                            {(p.storageTypes || []).includes('frozen') ? (
+                              <div className="flex items-center gap-1">
+                                <input type="number" min="0" step="1" value={p.lowAt ?? ''} placeholder="3"
+                                  onChange={e => updateProduct(p.id, 'lowAt', e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0))}
+                                  className="so-input sm" style={{ width: '4.5rem' }} aria-label={`נמוך מתחת ל — ${p.name}`} />
+                                <span className="text-xs text-gray-400">קרט׳</span>
+                              </div>
+                            ) : <span className="text-xs text-gray-300">—</span>}
                           </td>
                           <td className="px-4 py-2">
                             <button onClick={() => setPendingDel(p.name)} className="so-iconbtn danger sm" title="מחיקת מוצר" aria-label={`מחיקת מוצר — ${p.name}`}>
