@@ -2134,12 +2134,15 @@
         ]).then(([shRes, wdRes]) => {
           if (shRes.error || wdRes.error) { reportSaveError('טעינת יתרות קירור', shRes.error || wdRes.error); return; } // לא מציגים 0 כשהטעינה נכשלה
           const map = {};
-          (shRes.data || []).forEach(s => (s.pallets || []).forEach(p => (p.products || []).forEach(pr => {
+          // כמו במסך קירור גב"ש: סופרים רק תנועות שאחרי האיפוס האחרון — כך הסה"כ הכולל תמיד זהה ליתרות שם
+          const lastResetId = Math.max(0, ...(wdRes.data || []).filter(w => (w.products || []).some(p => p.reset)).map(w => w.id));
+          const afterReset = r => r.id > lastResetId;
+          (shRes.data || []).filter(afterReset).forEach(s => (s.pallets || []).forEach(p => (p.products || []).forEach(pr => {
             const dt = pr.dateType || '';
             const key = dt ? `STICKER|${pr.name || ''}|${pr.kashrut || ''}|${dt}` : (pr.name || '') + '|' + (pr.kashrut || '');
             map[key] = (map[key] || 0) + Number(pr.cartons || 0);
           })));
-          (wdRes.data || []).forEach(w => {
+          (wdRes.data || []).filter(afterReset).forEach(w => {
             const prods = (w.pallets?.length) ? w.pallets.flatMap(p => p.products || []) : (w.products || []);
             prods.forEach(pr => {
               const dt = pr.dateType || '';
