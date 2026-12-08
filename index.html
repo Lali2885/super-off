@@ -2755,7 +2755,7 @@ ${htmlRows}
                       type="text"
                       value={resetPassword}
                       onChange={e => { setResetPassword(e.target.value); setResetError(''); }}
-                      onKeyDown={e => e.key === 'Enter' && handleReset()}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleReset(); } }}
                       placeholder="אפס"
                       className="w-full p-2.5 border-2 border-gray-200 rounded-xl text-sm outline-none focus:border-red-400"
                       autoFocus
@@ -5661,7 +5661,7 @@ setTimeout(function(){
                               ? <input autoFocus type="text" value={editingName.value}
                                   onChange={e => setEditingName(s => ({ ...s, value: e.target.value }))}
                                   onBlur={() => commitRename(p.name)}
-                                  onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') setEditingName({ id: null, value: '' }); }}
+                                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } if (e.key === 'Escape') setEditingName({ id: null, value: '' }); }}
                                   className="so-input sm" />
                               : <span onClick={() => setEditingName({ id: p.id, value: p.name })}
                                   className="so-pname-edit" title="לחיצה לעריכת השם">
@@ -5755,7 +5755,7 @@ setTimeout(function(){
                       autoFocus
                       type="text" value={newProduct.name}
                       onChange={e => setNewProduct(p => ({ ...p, name: e.target.value }))}
-                      onKeyDown={e => e.key === 'Enter' && confirmAddProduct()}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirmAddProduct(); } }}
                       placeholder="לדוגמה: כרעיים שלם..."
                       className="w-full p-2.5 border border-gray-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent"
                     />
@@ -5776,6 +5776,7 @@ setTimeout(function(){
                           <input autoFocus type="text" value={newCatName}
                             onChange={e => setNewCatName(e.target.value)}
                             onKeyDown={e => {
+                              if (e.key === 'Enter') e.preventDefault();
                               if (e.key === 'Enter' && newCatName.trim()) { const t = newCatName.trim(); setPendingCats(p => p.includes(t) ? p : [...p, t]); setNewProduct(p => ({ ...p, category: t })); setShowNewCatInput(false); setNewCatName(''); }
                               if (e.key === 'Escape') { setShowNewCatInput(false); setNewCatName(''); }
                             }}
@@ -8081,7 +8082,7 @@ setTimeout(function(){
                 <div className="so-modal-b">
                   <label className="so-search"><LineIcon name="search" />
                     <input autoFocus type="search" placeholder="שם מוצר או מק״ט" value={addQ} onChange={e => setAddQ(e.target.value)} aria-label="חיפוש מוצר"
-                      onKeyDown={e => { if (e.key === 'Enter' && addMatches.length) addRow(addMatches[0]); }} />
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (addMatches.length) addRow(addMatches[0]); } }} />
                   </label>
                   {addMatches.length > 0 && (
                     <div className="so-gvlist">
@@ -8369,7 +8370,7 @@ setTimeout(function(){
           <div className="so-addrow">
             <input className="so-input" style={{ flex: '0 1 10rem' }} list="pk-groups" value={newItem.group} onChange={e => setNewItem(p => ({ ...p, group: e.target.value }))} aria-label="קבוצה" placeholder="קבוצה" />
             <datalist id="pk-groups">{[...new Set([...PACKAGING_GROUPS, ...groups])].map(g => <option key={g} value={g} />)}</datalist>
-            <input className="so-input" value={newItem.name} placeholder="שם מוצר אריזה חדש..." onChange={e => setNewItem(p => ({ ...p, name: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addItem(); }} aria-label="שם המוצר" />
+            <input className="so-input" value={newItem.name} placeholder="שם מוצר אריזה חדש..." onChange={e => setNewItem(p => ({ ...p, name: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } }} aria-label="שם המוצר" />
             <select className="so-select" style={{ height: '2.75rem' }} value={newItem.unit} onChange={e => setNewItem(p => ({ ...p, unit: e.target.value }))} aria-label="יחידת ספירה">
               {PACKAGING_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
             </select>
@@ -8386,7 +8387,7 @@ setTimeout(function(){
                       <tr key={it.id} className="so-prow">
                         <td><input className="so-input sm" defaultValue={it.name} disabled={busy} aria-label={`שם — ${it.name}`}
                           onBlur={e => { const v = e.target.value.trim(); if (v && v !== it.name) updateItem(it.id, { name: v }); else e.target.value = it.name; }}
-                          onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }} /></td>
+                          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }} /></td>
                         <td><input className="so-input sm" style={{ width: '8rem' }} list="pk-groups" defaultValue={it.group} disabled={busy} aria-label={`קבוצה — ${it.name}`}
                           onBlur={e => { const v = e.target.value.trim(); if (v && v !== it.group) updateItem(it.id, { group: v }); else e.target.value = it.group; }} /></td>
                         <td><select className="so-select" value={it.unit} disabled={busy} onChange={e => updateItem(it.id, { unit: e.target.value })} aria-label={`יחידה — ${it.name}`}>
@@ -9787,6 +9788,51 @@ setTimeout(function(){
         </div>
       );
     }
+
+    // מקלדת בכל המסכים: Enter / חץ שמאלה = השדה הבא, חץ ימינה = הקודם, חץ למעלה / למטה = השדה שמעל / מתחת.
+    // שדה שמטפל במקש בעצמו (preventDefault) — לא נוגעים. אנטר בשדה האחרון בטופס — נשאר שליחת הטופס (למשל כניסה למערכת)
+    document.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const k = e.key;
+      if (k !== 'Enter' && k !== 'ArrowLeft' && k !== 'ArrowRight' && k !== 'ArrowUp' && k !== 'ArrowDown') return;
+      const t = e.target;
+      const isField = (el) => (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !['hidden', 'checkbox', 'radio', 'file', 'button', 'submit', 'reset', 'range', 'color'].includes(el.type)));
+      if (!t || !isField(t)) return;
+      const dateLike = ['date', 'time', 'datetime-local', 'month', 'week'].includes(t.type);
+      if (k !== 'Enter' && dateLike) return; // בשדה תאריך החצים משנים יום/חודש
+      if ((k === 'ArrowUp' || k === 'ArrowDown') && t.getAttribute('list')) return; // רשימת הצעות של הדפדפן
+      // בשדה טקסט החץ מזיז קודם את הסמן — עוברים שדה רק כשהסמן כבר בקצה
+      if ((k === 'ArrowLeft' || k === 'ArrowRight') && t.tagName === 'INPUT' && ['text', 'tel', 'search', 'email', 'password', 'url', ''].includes(t.type)) {
+        const len = t.value.length;
+        if (k === 'ArrowLeft' && !(t.selectionStart === len && t.selectionEnd === len)) return;
+        if (k === 'ArrowRight' && !(t.selectionStart === 0 && t.selectionEnd === 0)) return;
+      }
+      const scope = t.closest('[role="dialog"], .so-modal, form') || t.closest('main') || document.body;
+      const fields = [...scope.querySelectorAll('input, select')].filter(el => isField(el) && !el.disabled && !el.readOnly && el.offsetParent !== null);
+      const i = fields.indexOf(t);
+      if (i === -1) return;
+      let next = null;
+      if (k === 'Enter' || k === 'ArrowLeft') next = fields[i + 1];
+      else if (k === 'ArrowRight') next = fields[i - 1];
+      else {
+        // השדה הקרוב ביותר מעל / מתחת, עדיפות לאותה עמודה
+        const r = t.getBoundingClientRect(), cx = r.left + r.width / 2, down = k === 'ArrowDown';
+        let best = Infinity;
+        fields.forEach(el => {
+          if (el === t) return;
+          const q = el.getBoundingClientRect();
+          const dy = down ? q.top - r.bottom : r.top - q.bottom;
+          if (dy < -2) return;
+          const dx = Math.abs(q.left + q.width / 2 - cx);
+          const score = dy + dx * 3;
+          if (score < best) { best = score; next = el; }
+        });
+      }
+      if (!next) { if (k !== 'Enter') e.preventDefault(); return; } // אנטר בשדה האחרון — ההתנהגות הרגילה (שליחת טופס)
+      e.preventDefault();
+      next.focus();
+      if (next.select && next.tagName === 'INPUT') { try { next.select(); } catch {} }
+    });
 
     const container = document.getElementById('root');
     const root = ReactDOM.createRoot(container);
