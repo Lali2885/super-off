@@ -7967,6 +7967,15 @@ setTimeout(function(){
           {/* ══ TAB: מצב מלאי ══ */}
           {bsTab === 'inventory' && (
             <div className="flex flex-col gap-4">
+              {/* כפתורי העמוד — למעלה בצד שמאל, כמו במלאי הכללי */}
+              <div className="so-actions">
+                <div className="text-sm font-semibold self-center" style={{ color: 'var(--muted)', flex: '1 1 14rem' }}>כל הכמויות בקרטונים</div>
+                <button className="so-btn" onClick={enterGvEdit} disabled={gvEditMode}><LineIcon name="edit" />עדכון ידני</button>
+                <button className="so-btn" onClick={exportInventoryStatePdf}><LineIcon name="download" />PDF</button>
+                {appUser?.is_admin && (
+                  <button className="so-btn danger" onClick={resetGvInventory} disabled={gvResetting || gvEditMode}><LineIcon name="refresh" />{gvResetting ? 'מאפס...' : 'איפוס מלאי'}</button>
+                )}
+              </div>
               {gvKTabs.length > 1 && (
                 <div className="so-ktabs" role="tablist" aria-label="בחירת כשרות">
                   {gvKTabs.map(name => (
@@ -8005,14 +8014,7 @@ setTimeout(function(){
                       <button className="so-btn primary" onClick={saveGvEdits} disabled={gvEditSaving}><LineIcon name="check" />{gvEditSaving ? 'שומר...' : 'שמירה'}</button>
                     </>
                   ) : (
-                    <>
-                      <button className="so-btn primary" onClick={() => setAddOpen(true)}><LineIcon name="plus" />הוספת מוצר</button>
-                      <button className="so-btn" onClick={enterGvEdit}><LineIcon name="edit" />עדכון ידני</button>
-                    </>
-                  )}
-                  <button className="so-btn" onClick={exportInventoryStatePdf}><LineIcon name="download" />PDF</button>
-                  {appUser?.is_admin && (
-                    <button className="so-btn danger" onClick={resetGvInventory} disabled={gvResetting || gvEditMode}><LineIcon name="refresh" />{gvResetting ? 'מאפס...' : 'איפוס מלאי'}</button>
+                    <button className="so-btn primary" onClick={() => setAddOpen(true)}><LineIcon name="plus" />הוספת מוצר</button>
                   )}
                 </div>
                 </div>
