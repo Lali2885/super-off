@@ -1212,7 +1212,12 @@
       const row = [...(e.currentTarget.closest('tr')?.querySelectorAll(`input[${attr}]`) || [])];
       return row[row.indexOf(e.currentTarget) + (e.key === 'ArrowLeft' ? 1 : -1)] || null;
     };
-    // Enter / חץ למטה / חץ למעלה בשדה כמות: מבצע את הפעולה ועובר למוצר הבא או הקודם באותה עמודה
+    // Enter: הריבוע הבא משמאל; מהריבוע האחרון בשורה — לריבוע הראשון בשורה הבאה
+    const nextInputLeft = (e, attr) => {
+      const all = [...(e.currentTarget.closest('table')?.querySelectorAll(`input[${attr}]`) || [])];
+      return all[all.indexOf(e.currentTarget) + 1] || null;
+    };
+    // Enter: מבצע ועובר שמאלה. חץ למטה / למעלה: מבצע ועובר למוצר הבא או הקודם באותה עמודה
     const stockCellKeyDown = (e, col, apply) => {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const side = rowSideInput(e, 'data-stock-col');
@@ -1224,7 +1229,9 @@
       }
       if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();
+      const left = e.key === 'Enter' ? nextInputLeft(e, 'data-stock-col') : null;
       if (apply() === false) return;
+      if (e.key === 'Enter') { if (left) { left.focus(); left.select(); } return; }
       const inputs = [...document.querySelectorAll(`input[data-stock-col="${col}"]`)];
       const next = inputs[inputs.indexOf(e.currentTarget) + (e.key === 'ArrowUp' ? -1 : 1)];
       if (next) { next.focus(); next.select(); }
@@ -8217,14 +8224,14 @@ setTimeout(function(){
         setNotice(msg);
         return ok;
       };
-      // Enter = ביצוע ומעבר לשורה הבאה, חצים למעלה/למטה = מעבר בין שורות, ימינה/שמאלה = כניסה ↔ משיכה (כמו במלאי הכללי)
+      // Enter = ביצוע ומעבר שמאלה (מהריבוע האחרון — לשורה הבאה), חצים למעלה/למטה = מעבר בין שורות, ימינה/שמאלה = כניסה ↔ משיכה (כמו במלאי הכללי)
       const keyDown = (e, col, apply) => {
         const side = rowSideInput(e, 'data-pk-col');
         if (side) { e.preventDefault(); side.focus(); side.select(); return; }
         if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
         e.preventDefault();
         const inputs = [...document.querySelectorAll(`input[data-pk-col="${col}"]`)];
-        const next = inputs[inputs.indexOf(e.currentTarget) + (e.key === 'ArrowUp' ? -1 : 1)];
+        const next = e.key === 'Enter' ? nextInputLeft(e, 'data-pk-col') : inputs[inputs.indexOf(e.currentTarget) + (e.key === 'ArrowUp' ? -1 : 1)];
         const go = () => { if (next) { next.focus(); next.select(); } };
         if (e.key === 'Enter') { apply().then(ok => { if (ok) go(); }); } else go();
       };
