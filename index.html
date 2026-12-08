@@ -620,7 +620,9 @@
     .so-gvprod .so-btn { align-self: flex-start; }
     .so-gvlist { display: flex; flex-direction: column; max-height: 16rem; overflow: auto; border: 1px solid var(--line); border-radius: .7rem; margin-top: .4rem; }
     .so-gvlist button { display: flex; justify-content: space-between; gap: .6rem; padding: .55rem .8rem; text-align: right; border-bottom: 1px solid var(--line); background: #fff; }
-    .so-gvlist button:hover { background: #F0FDFA; }
+    .so-gvlist button:hover { background: var(--k-tint, #F0FDFA); }
+    .so-gvlist button { align-items: center; border-right: 5px solid var(--k, transparent); }
+    .so-gvmeta { display: inline-flex; align-items: center; gap: .5rem; flex-shrink: 0; }
     .so-baledit { width: 5rem; height: 2.6rem; text-align: center; font-weight: 900; font-size: 1.1rem; border: 2px solid var(--k, #0F766E); border-radius: .6rem; background: #fff; }
     @media (max-width: 860px) {
       .so-coldhead .so-seg { display: grid; grid-template-columns: repeat(3, 1fr); flex: 1 1 100%; }
@@ -8062,8 +8064,8 @@ setTimeout(function(){
                   {addMatches.length > 0 && (
                     <div className="so-gvlist">
                       {addMatches.map((p, i) => (
-                        <button key={(p.sku || p.name) + '|' + p.kashrut + i} onClick={() => addRow(p)}>
-                          <b>{p.name}</b><small>{p.kashrut || 'ללא כשרות'} · {p.sku || '—'}</small>
+                        <button key={(p.sku || p.name) + '|' + p.kashrut + i} onClick={() => addRow(p)} style={kVars(p.kashrut)}>
+                          <b>{p.name}</b><span className="so-gvmeta"><small>{p.sku || '—'}</small><KChip k={p.kashrut || 'ללא כשרות'} /></span>
                         </button>
                       ))}
                     </div>
@@ -8882,8 +8884,8 @@ setTimeout(function(){
 
     const ALL_PAGES = [
       { id: 'inventory',    label: 'מלאי סחורה כללי' },
-      { id: 'beit-shemesh', label: 'קירור לירוי' },
       { id: 'gavash',       label: 'קירור גב"ש' },
+      { id: 'beit-shemesh', label: 'קירור לירוי' },
       { id: 'packaging',    label: 'מלאי אריזה' },
       { id: 'orders',       label: 'ניהול הזמנות' },
       { id: 'deliveries',   label: 'מערך משלוחים' },
@@ -9589,8 +9591,8 @@ setTimeout(function(){
         { id: 'deliveries', group: 'תפעול', label: (!appUser?.is_admin && appUser?.permissions?.courierId) ? 'המסלול שלי' : 'מערך משלוחים', short: 'משלוחים', ico: 'truck', badge: countStatus('completed'), dim: true },
         { id: 'archive', group: 'תפעול', label: 'ארכיון הזמנות', short: 'ארכיון', ico: 'archive', badge: countStatus('delivered'), dim: true },
         { id: 'inventory', group: 'מלאי וקירור', label: 'מלאי סחורה - כללי', short: 'מלאי', ico: 'box' },
-        { id: 'beit-shemesh', group: 'מלאי וקירור', label: 'קירור לירוי', short: 'לירוי', ico: 'snow' },
         { id: 'gavash', group: 'מלאי וקירור', label: 'קירור גב"ש', short: 'גב"ש', ico: 'snow' },
+        { id: 'beit-shemesh', group: 'מלאי וקירור', label: 'קירור לירוי', short: 'לירוי', ico: 'snow' },
         { id: 'packaging', group: 'מלאי וקירור', label: 'מלאי אריזה', short: 'אריזה', ico: 'layers' },
         { id: 'contacts', group: 'ניהול', label: 'אנשי קשר', short: 'אנשי קשר', ico: 'users' },
         { id: 'lists', group: 'ניהול', label: 'ניהול רשימות', short: 'רשימות', ico: 'list' },
@@ -9606,7 +9608,7 @@ setTimeout(function(){
         .filter(([, items]) => items.length);
       const currentItem = menuItems.find(i => i.id === activeTab);
       // ניווט תחתון בנייד: 3 המסכים הראשונים שמותרים למשתמש + "עוד"
-      const bottomItems = ['orders', 'inventory', 'deliveries', 'beit-shemesh', 'gavash', 'archive']
+      const bottomItems = ['orders', 'inventory', 'deliveries', 'gavash', 'beit-shemesh', 'archive']
         .map(id => visibleMenuItems.find(i => i.id === id)).filter(Boolean).slice(0, 3);
 
       const renderContent = () => {
