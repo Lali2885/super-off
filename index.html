@@ -657,6 +657,90 @@
       .so-qbox input { width: 100%; }
       .so-qin, .so-qout { flex: 1; }
     }
+    /* ===== תצוגת נייד חדשה (דמו) ===== */
+    /* מסך בינוני — Fold פתוח / טאבלט: טבלה קומפקטית עם כל העמודות */
+    @media (min-width: 600px) and (max-width: 860px) {
+      .so-scroll { padding: .8rem .8rem 5.5rem; }
+      .so-topbar h1 { font-size: 1.35rem; }
+      .so-invm .so-ktabs { gap: .4rem; }
+      .so-invm .so-ktab { flex: 1 1 7rem; min-height: 2.9rem; padding: .25rem .6rem; font-size: .95rem; gap: .45rem; border-width: 2px; }
+      .so-invm .so-ktab .so-kletter { width: 1.7rem; height: 1.7rem; font-size: .9rem; }
+      .so-invm .so-kband { padding: .5rem .8rem; }
+      .so-invm .so-kband h2 { font-size: 1.1rem; }
+      .so-invm .so-tbl thead { display: table-header-group; }
+      .so-invm .so-tbl tr, .so-invm .so-tbl tr.so-catrow { display: table-row; padding: 0; }
+      .so-invm .so-tbl td, .so-invm .so-tbl tr.so-catrow td { display: table-cell; padding: .35rem .45rem; border-bottom: 1px solid var(--line-soft); }
+      .so-invm .so-tbl tr.so-catrow td { padding: .45rem .6rem; }
+      .so-invm .so-tbl th { padding: .45rem .45rem; font-size: .72rem; white-space: normal; line-height: 1.15; text-align: center; }
+      .so-invm .so-tbl th:first-child { text-align: right; }
+      .so-invm .so-tbl td.c-cold { display: table-cell; text-align: center; }
+      .so-invm .so-tbl td.c-total { text-align: center; }
+      .so-invm .so-tbl tr.low td { background: var(--low-bg); }
+      .so-invm .so-pname .so-ico { display: none; }
+      .so-invm .so-pname b { font-size: .98rem; }
+      .so-invm .so-pname small { font-size: .7rem; }
+      .so-invm .so-total { font-size: 1.35rem; }
+      .so-invm .so-mtag { display: none; }
+      .so-invm .so-tbl td.c-cold .so-lowtag, .so-invm .so-tbl td.c-cold .so-outtag { display: block; margin: .1rem auto 0; width: max-content; }
+      .so-invm .so-quick { display: flex; gap: .35rem; }
+      .so-invm .so-qbox input { width: 3.9rem !important; height: 2.3rem; min-height: 2.3rem !important; font-size: 1.05rem !important; }
+    }
+    /* טלפון צר — Fold סגור / טלפון רגיל: כרטיס צפוף + שורת קירורים */
+    @media (max-width: 599px) {
+      .so-scroll { padding: .7rem .6rem 5.5rem; }
+      .so-topbar h1 { font-size: 1.3rem; }
+      .so-invm .so-ktabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+      .so-invm .so-ktab { min-height: 2.8rem; padding: .2rem .4rem; font-size: .85rem; gap: .3rem; border-width: 2px; }
+      .so-invm .so-ktab .so-kletter { width: 1.5rem; height: 1.5rem; font-size: .8rem; }
+      .so-invm .so-kband { padding: .45rem .7rem; }
+      .so-invm .so-kband h2 { font-size: 1.05rem; }
+      .so-invm .so-tbl tr:not(.so-catrow) { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .4rem; padding: .55rem .7rem; }
+      .so-invm .so-tbl td.c-name { order: 1; flex: 1 1 70%; min-width: 0; }
+      .so-invm .so-tbl td.c-total { order: 2; flex: 0 0 auto; }
+      .so-invm .so-tbl td.c-cold { order: 3; display: block; flex: 1 1 28%; text-align: center; background: #F7F5F2; border-radius: .5rem; padding: .2rem .3rem; }
+      .so-invm .so-tbl tr.low td.c-cold { background: #fff; }
+      .so-invm .so-tbl td.c-cold::before { content: attr(data-label); display: block; font-size: .68rem; font-weight: 800; color: var(--muted); }
+      .so-invm .so-tbl td.c-cold .so-num { font-size: 1.05rem; font-weight: 800; }
+      .so-invm .so-tbl td.c-cold .so-lowtag, .so-invm .so-tbl td.c-cold .so-outtag { display: none; }
+      .so-invm .so-tbl td.c-quick { order: 4; flex: 1 1 100%; }
+      .so-invm .so-pname .so-ico { display: none; }
+      .so-invm .so-pname b { font-size: 1rem; }
+      .so-invm .so-total { font-size: 1.4rem; }
+      .so-invm .so-quick { gap: .5rem; }
+      .so-invm .so-qbox { flex-direction: row; gap: .4rem; }
+      .so-invm .so-qbox input { height: 2.6rem; }
+    }
+    /* משותף לכל מסך נייד — פחות מקום ריק למעלה, יותר מוצרים במסך */
+    @media (max-width: 860px) {
+      .so-inner { gap: .6rem; }
+      .so-topbar .sub { display: none; }
+      .so-invm .so-tools { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: .45rem; padding: .5rem .6rem; }
+      .so-invm .so-search { height: 2.5rem; flex: none; }
+      .so-invm .so-search input { min-height: 0 !important; }
+      .so-invm .so-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .1rem; }
+      .so-invm .so-cat { height: 2.3rem; min-height: 2.3rem !important; flex: none; padding: 0 .7rem; font-size: .85rem; }
+    }
+    @media (min-width: 600px) and (max-width: 860px) {
+      .so-invm .so-tbl td.c-cold .so-lowtag, .so-invm .so-tbl td.c-cold .so-outtag { display: inline-block; margin: 0 .3rem 0 0; vertical-align: middle; }
+      .so-invm .so-tbl th.th-quick-hint { font-size: .7rem; }
+    }
+    @media (max-width: 599px) {
+      .so-invm .so-ktabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .so-invm .so-ktab { flex: none; white-space: nowrap; }
+      .so-invm .so-ktab br { display: none; }
+      .so-invm .so-ktab small { margin-inline-start: .3rem; }
+      .so-invm .so-tbl td.c-cold { display: flex; justify-content: center; align-items: baseline; gap: .3rem; padding: .25rem .3rem; }
+      .so-invm .so-tbl td.c-cold::before { display: inline; content: attr(data-label); }
+      .so-invm .so-mtag { margin-top: 0; }
+      .so-invm .so-tbl td.c-total { text-align: left; }
+    }
+    /* כיתוב "כניסה"/"משיכה" בתוך הריבוע בנייד — נעלם כשמקלידים */
+    @media (max-width: 860px) {
+      .so-invm .so-qbox { position: relative; }
+      .so-invm .so-qbox > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; font-size: .85rem; }
+      .so-invm .so-qbox:focus-within > span, .so-invm .so-qbox:has(input:not(:placeholder-shown)) > span { display: none; }
+      .so-invm .so-qbox input::placeholder { color: transparent; }
+    }
   </style>
 </head>
 <body class="bg-gray-50/50 text-gray-800 antialiased overflow-hidden">
@@ -1766,7 +1850,7 @@
       const hasQuick = showEntry || showWithdrawal;
 
       return (
-        <div className="flex flex-col gap-4">
+        <div className="so-invm flex flex-col gap-4">
           <div className="so-ktabs" role="tablist" aria-label="בחירת כשרות">
             {kTabs.map(name => (
               <button key={name} className="so-ktab" role="tab" aria-selected={name === activeKashrut} style={kVars(name)}
