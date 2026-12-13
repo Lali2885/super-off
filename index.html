@@ -2086,6 +2086,7 @@
       const [resetKashrut, setResetKashrut] = useState('all');
       const [resetCategory, setResetCategory] = useState('all');
       const [exportMode, setExportMode] = useState('current');
+      const [lowIncludeOut, setLowIncludeOut] = useState(false);
       const [countSheetCats, setCountSheetCats] = useState(() => {
         const obj = {};
         [...PRODUCT_CATEGORIES, 'מ.ל./מ.ל.ה'].forEach(c => { obj[c] = false; });
@@ -2250,9 +2251,120 @@
 
       const selectedKashrut = kashrutList.filter(k => exportKashrut[k.name]);
 
+      // דוח מלאי נמוך — אותו כלל כמו בטבלת המלאי: קרטונים בקירור סופר עוף מעל 0 ומתחת לסף של המוצר (ברירת מחדל 3)
+      const buildLowStockList = () => {
+        const LOW_DEFAULT = 3;
+        const lowAtOf = (p) => { const n = Number(p.lowAt); return p.lowAt !== '' && p.lowAt != null && n >= 0 ? n : LOW_DEFAULT; };
+        const kOrder = [...selectedKashrut.map(k => k.name).filter(n => n !== 'כללי'), 'כללי'];
+        const seen = new Set();
+        const rows = [];
+        kOrder.forEach(kn => {
+          const prods = frozenProductsList
+            .filter(p => p.storageTypes?.includes('frozen') && (p.kashrut || '') === kn)
+            .sort((a, b) => {
+              const ca = kn === 'כללי' ? 'דגים' : (a.category || getProductCategory(a.name));
+              const cb = kn === 'כללי' ? 'דגים' : (b.category || getProductCategory(b.name));
+              if (ca !== cb) return ca.localeCompare(cb);
+              const sa = a.sku || '', sb = b.sku || '';
+              if (!sa && !sb) return 0; if (!sa) return 1; if (!sb) return -1;
+              return sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' });
+            });
+          prods.forEach(p => {
+            const key = `${p.name}|${kn}`;
+            if (seen.has(key)) return; seen.add(key);
+            const main = Math.floor((frozenStock[key] || 0) / TRAYS_PER_CARTON);
+            const gv = gvBalance[key] || 0, bs = bsBalance[key] || 0;
+            const th = lowAtOf(p);
+            const isLow = main > 0 && main < th, isOut = main <= 0;
+            if (!isLow && !(lowIncludeOut && isOut)) return;
+            rows.push({ kashrut: kn, cat: kn === 'כללי' ? 'דגים' : (p.category || getProductCategory(p.name)), name: p.name, sku: p.sku || '', main, th, gv, bs, total: main + gv + bs, status: isOut ? 'אזל' : 'נמוך' });
+          });
+        });
+        return rows;
+      };
+
+      const LOW_HEADERS = ['כשרות', 'קטגוריה', 'מוצר', 'מק"ט', 'קירור סופר עוף', 'נמוך מתחת ל-', 'קירור גב"ש', 'קירור לירוי', 'סה"כ כולל', 'מצב'];
+      const lowCells = r => [r.kashrut, r.cat, r.name, r.sku, r.main, r.th, r.gv, r.bs, r.total, r.status];
+
+      const doLowStockExcel = (date) => {
+        const rows = buildLowStockList();
+        const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        const cs = LOW_HEADERS.length;
+        let h = '';
+        h += `<tr><td colspan="${cs}" style="font-size:14pt;font-weight:bold;background:#b91c1c;color:#fff;padding:8px;">${esc(`דוח מלאי נמוך — סופר עוף — ${date}`)}</td></tr>`;
+        h += `<tr><td colspan="${cs}" style="font-size:10pt;color:#64748b;padding:4px 8px;">${esc(`${selectedKashrut.map(k => k.name).join(', ')} | נמוך = קרטונים בקירור סופר עוף מתחת לסף של המוצר${lowIncludeOut ? ' | כולל מוצרים שאזלו' : ''} | ${rows.length} מוצרים`)}</td></tr>`;
+        h += `<tr>${LOW_HEADERS.map(x => `<th style="background:#475569;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;border:1px solid #334155;">${esc(x)}</th>`).join('')}</tr>`;
+        if (!rows.length) h += `<tr><td colspan="${cs}" style="padding:8px;text-align:center;">אין מוצרים במלאי נמוך 👍</td></tr>`;
+        rows.forEach((r, i) => {
+          const bg = r.status === 'אזל' ? '#fef2f2' : (i % 2 === 0 ? '#ffffff' : '#fff7ed');
+          h += `<tr style="background:${bg};">${lowCells(r).map((v, ci) =>
+            `<td style="padding:4px 8px;border:1px solid #e2e8f0;${ci > 3 ? 'text-align:center;' : ''}${ci === 4 || ci === 9 ? 'font-weight:bold;color:#b91c1c;' : ''}">${esc(v)}</td>`
+          ).join('')}</tr>`;
+        });
+        const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="UTF-8">
+<!--[if gte mso 9]><xml>
+<x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+<x:Name>מלאי נמוך</x:Name>
+<x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions>
+</x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook>
+</xml><![endif]-->
+</head>
+<body><table dir="rtl" style="border-collapse:collapse;font-family:Arial,sans-serif;direction:rtl;">
+${h}
+</table></body></html>`;
+        const blob = new Blob(['﻿' + html], { type: 'application/vnd.ms-excel' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `מלאי נמוך סופר עוף ${date}.xls`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      };
+
+      const doLowStockPdf = async (date) => {
+        const { jsPDF } = window.jspdf;
+        const rows = buildLowStockList();
+        const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        const PER_PAGE = 30;
+        const pages = [];
+        for (let i = 0; i < rows.length; i += PER_PAGE) pages.push(rows.slice(i, i + PER_PAGE));
+        if (!pages.length) pages.push([]);
+        const doc = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+        for (let pi = 0; pi < pages.length; pi++) {
+          const body = pages[pi].map((r, i) => `<tr style="background:${r.status === 'אזל' ? '#fef2f2' : (i % 2 === 0 ? '#ffffff' : '#fff7ed')};border-bottom:1px solid #e5e7eb;">
+            ${lowCells(r).map((v, ci) => `<td style="padding:5px 8px;${ci > 3 ? 'text-align:center;' : ''}${ci === 2 ? 'font-weight:bold;' : ''}${ci === 3 ? 'color:#64748b;font-size:11px;' : ''}${ci === 4 || ci === 9 ? 'font-weight:bold;color:#b91c1c;' : ''}">${esc(v)}</td>`).join('')}
+          </tr>`).join('') || `<tr><td colspan="${LOW_HEADERS.length}" style="padding:14px;text-align:center;">אין מוצרים במלאי נמוך 👍</td></tr>`;
+          const html = `
+            <div style="font-family:Arial,sans-serif;direction:rtl;padding:24px;width:1000px;">
+              <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:3px solid #b91c1c;">
+                <div style="font-size:22px;font-weight:bold;color:#b91c1c;">⚠️ דוח מלאי נמוך</div>
+                <div style="font-size:12px;color:#64748b;margin-top:4px;">נכון לתאריך ${date} | ${esc(selectedKashrut.map(k => k.name).join(', '))} | נמוך = קרטונים בקירור סופר עוף מתחת לסף של המוצר${lowIncludeOut ? ' | כולל מוצרים שאזלו' : ''} | ${rows.length} מוצרים${pages.length > 1 ? ` | עמוד ${pi + 1} מתוך ${pages.length}` : ''}</div>
+              </div>
+              <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                <thead><tr style="background:#1e293b;color:#ffffff;">${LOW_HEADERS.map((x, ci) => `<th style="padding:6px 8px;text-align:${ci > 3 ? 'center' : 'right'};">${x}</th>`).join('')}</tr></thead>
+                <tbody>${body}</tbody>
+              </table>
+            </div>`;
+          const container = document.createElement('div');
+          container.style.cssText = 'position:fixed;top:-9999px;right:-9999px;';
+          container.innerHTML = safeHtml(html);
+          document.body.appendChild(container);
+          const canvas = await window.html2canvas(container, { scale: 2, useCORS: true });
+          document.body.removeChild(container);
+          if (pi > 0) doc.addPage();
+          const pageW = doc.internal.pageSize.getWidth();
+          doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, pageW, (canvas.height * pageW) / canvas.width);
+        }
+        doc.save(`מלאי נמוך סופר עוף ${date}.pdf`);
+      };
+
       const runExport = () => {
         const date = new Date().toLocaleDateString('he-IL').replace(/\//g, '-');
-        if (exportMode === 'countSheet') doCountSheetPdf(date);
+        if (exportMode === 'lowStock') { if (exportFormat === 'excel') doLowStockExcel(date); else doLowStockPdf(date); }
+        else if (exportMode === 'countSheet') doCountSheetPdf(date);
         else if (exportFormat === 'excel') doExcelExport(date);
         else doPdfExport(date);
         setExportModal(false);
@@ -2786,7 +2898,7 @@ ${htmlRows}
                   <div>
                     <div className="text-xs font-extrabold text-gray-500 uppercase mb-2">תצוגת ייצוא</div>
                     <div className="flex flex-wrap gap-2">
-                      {[['current','🧊 קירור סופר עוף'],['withStorage','🏭 קירור לירוי'],['withGavash','🏭 קירור גב"ש'],['countSheet','📋 ספירת מלאי']].map(([val, label]) => (
+                      {[['current','🧊 קירור סופר עוף'],['withStorage','🏭 קירור לירוי'],['withGavash','🏭 קירור גב"ש'],['countSheet','📋 ספירת מלאי'],['lowStock','⚠️ מלאי נמוך']].map(([val, label]) => (
                         <label key={val} className={`flex-1 cursor-pointer border-2 rounded-xl p-3 text-center font-bold text-sm transition-all flex items-center justify-center gap-2 ${exportMode === val ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 text-gray-500 hover:border-gray-300'}`}>
                           <input type="radio" className="hidden" checked={exportMode === val} onChange={() => setExportMode(val)} />
                           {label}
@@ -2807,6 +2919,17 @@ ${htmlRows}
                         </label>
                       ))}
                     </div>
+                  </div>
+                  )}
+
+                  {/* מלאי נמוך — הסבר + אפשרות לכלול מה שאזל */}
+                  {exportMode === 'lowStock' && (
+                  <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-gray-700 space-y-2">
+                    <div>נמוך = פחות קרטונים <b>בקירור סופר עוף</b> מהסף של המוצר (נקבע ב"ניהול רשימות" בעמודה "נמוך מתחת ל-"; אם לא נקבע — פחות מ-3 קרטונים).</div>
+                    <label className="flex items-center gap-2 font-bold cursor-pointer">
+                      <input type="checkbox" checked={lowIncludeOut} onChange={e => setLowIncludeOut(e.target.checked)} />
+                      לכלול גם מוצרים שאזלו (0 קרטונים)
+                    </label>
                   </div>
                   )}
 
@@ -2853,7 +2976,7 @@ ${htmlRows}
                   <button onClick={runExport}
                     disabled={exportMode !== 'countSheet' && (!exportFormat || selectedKashrut.length === 0)}
                     className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-white bg-gray-800 hover:bg-gray-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-                    {exportMode === 'countSheet' ? '📋 הורד ספירת מלאי' : exportFormat === 'excel' ? '📊 הורד קובץ' : '📄 הורד קובץ'}
+                    {exportMode === 'countSheet' ? '📋 הורד ספירת מלאי' : exportMode === 'lowStock' && exportFormat ? '⚠️ הורד דוח מלאי נמוך' : exportFormat === 'excel' ? '📊 הורד קובץ' : '📄 הורד קובץ'}
                   </button>
                 </div>
               </div>
