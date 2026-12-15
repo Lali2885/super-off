@@ -5678,7 +5678,8 @@ setTimeout(function(){
       });
       const updateProduct = (id, field, value) => setItems(prev => prev.map(p => p.id === id ? { ...p, [field]: value } : p));
       const updateByName  = (name, field, value) => setItems(prev => prev.map(p => p.name === name ? { ...p, [field]: value } : p));
-      const removeGroup   = (name) => setItems(prev => prev.filter(p => p.name !== name));
+      // מוחק שורה אחת בלבד (מוצר+כשרות+טרי/קפוא) — לא את כל המוצרים באותו שם
+      const removeProduct = (id) => setItems(prev => prev.filter(p => p.id !== id));
       const toggleStorage = (id, key) => setItems(prev => prev.map(p => {
         if (p.id !== id) return p;
         const has = (p.storageTypes || []).includes(key);
@@ -5919,7 +5920,7 @@ setTimeout(function(){
                             ) : <span className="text-xs text-gray-300">—</span>}
                           </td>
                           <td className="px-4 py-2">
-                            <button onClick={() => setPendingDel(p.name)} className="so-iconbtn danger sm" title="מחיקת מוצר" aria-label={`מחיקת מוצר — ${p.name}`}>
+                            <button onClick={() => setPendingDel(p)} className="so-iconbtn danger sm" title="מחיקת מוצר" aria-label={`מחיקת מוצר — ${p.name}`}>
                               <LineIcon name="trash" />
                             </button>
                           </td>
@@ -5933,13 +5934,13 @@ setTimeout(function(){
           </div>
 
           {pendingDel && (() => {
-            const variants = items.filter(x => x.name === pendingDel);
-            const ks = [...new Set(variants.map(x => x.kashrut).filter(Boolean))];
+            const st = STORAGE_TYPES.filter(t => (pendingDel.storageTypes || []).includes(t.key)).map(t => t.label.replace(/^\S+\s/, '')).join(' + ');
+            const details = [pendingDel.kashrut, st, pendingDel.sku && `מק"ט ${pendingDel.sku}`].filter(Boolean).join(', ');
             return (
               <ConfirmDelete title="מחיקת מוצר"
-                text={`למחוק את "${pendingDel}" מרשימת המוצרים${ks.length > 1 ? ` — מכל הכשרויות (${ks.join(', ')})` : ks.length ? ` (${ks[0]})` : ''}?`}
+                text={`למחוק את "${pendingDel.name}"${details ? ` (${details})` : ''} מרשימת המוצרים? שאר המוצרים בשם הזה לא יימחקו.`}
                 onCancel={() => setPendingDel(null)}
-                onConfirm={() => { removeGroup(pendingDel); setPendingDel(null); }} />
+                onConfirm={() => { removeProduct(pendingDel.id); setPendingDel(null); }} />
             );
           })()}
 
