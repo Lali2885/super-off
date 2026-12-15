@@ -5648,9 +5648,10 @@ setTimeout(function(){
 
       const [editingName, setEditingName] = useState({ id: null, value: '' });
 
-      const commitRename = (originalName) => {
+      // שינוי שם חל רק על השורה שנערכה — לא על כל המוצרים באותו שם
+      const commitRename = (id, originalName) => {
         const trimmed = editingName.value.trim();
-        if (trimmed && trimmed !== originalName) updateByName(originalName, 'name', trimmed);
+        if (trimmed && trimmed !== originalName) updateProduct(id, 'name', trimmed);
         setEditingName({ id: null, value: '' });
       };
 
@@ -5677,7 +5678,6 @@ setTimeout(function(){
         return { ...p, storageTypes: has ? p.storageTypes.filter(k => k !== key) : [...p.storageTypes, key] };
       });
       const updateProduct = (id, field, value) => setItems(prev => prev.map(p => p.id === id ? { ...p, [field]: value } : p));
-      const updateByName  = (name, field, value) => setItems(prev => prev.map(p => p.name === name ? { ...p, [field]: value } : p));
       // מוחק שורה אחת בלבד (מוצר+כשרות+טרי/קפוא) — לא את כל המוצרים באותו שם
       const removeProduct = (id) => setItems(prev => prev.filter(p => p.id !== id));
       const toggleStorage = (id, key) => setItems(prev => prev.map(p => {
@@ -5868,7 +5868,7 @@ setTimeout(function(){
                             {editingName.id === p.id
                               ? <input autoFocus type="text" value={editingName.value}
                                   onChange={e => setEditingName(s => ({ ...s, value: e.target.value }))}
-                                  onBlur={() => commitRename(p.name)}
+                                  onBlur={() => commitRename(p.id, p.name)}
                                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } if (e.key === 'Escape') setEditingName({ id: null, value: '' }); }}
                                   className="so-input sm" />
                               : <span onClick={() => setEditingName({ id: p.id, value: p.name })}
@@ -5878,7 +5878,7 @@ setTimeout(function(){
                             }
                           </td>
                           <td className="px-4 py-2">
-                            <select value={p._cat} onChange={e => updateByName(p.name, 'category', e.target.value)} className="so-select">
+                            <select value={p._cat} onChange={e => updateProduct(p.id, 'category', e.target.value)} className="so-select">
                               {allCategories.map(c => <option key={c} value={c}>{c}</option>)}
                             </select>
                           </td>
