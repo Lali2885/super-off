@@ -1583,7 +1583,7 @@
       const [stickerMark, setStickerMark]         = useState('');
       const [stickerMarkErr, setStickerMarkErr]   = useState(false);
       const [invSearch, setInvSearch] = useState('');
-      const [invCat, setInvCat] = useState('הכל');
+      const [invCat, setInvCat] = useState('עוף'); // ברירת מחדל: עוף
 
       const getETrays = (key) => entryTrays[key] || 0;
       const getWTrays = (key) => withdrawTrays[key] || 0;
@@ -1859,10 +1859,12 @@
       };
       const inK = productsOf(activeKashrut);
       const q = invSearch.trim();
-      const shown = inK.filter(p => (invCat === 'הכל' || catOf(p) === invCat) && (!q || q.split(/\s+/).every(t => p.name.includes(t) || (p.sku || '').includes(t))));
       const catGroups = {};
       inK.forEach(p => { (catGroups[catOf(p)] = catGroups[catOf(p)] || []).push(p); });
       const catsHere = getCats(catGroups);
+      // אם בכשרות הזו אין מוצרים בקטגוריה שנבחרה (למשל עוף בדגים) — מציגים הכל
+      const effCat = (invCat === 'הכל' || (catsHere.length > 1 && catsHere.includes(invCat))) ? invCat : 'הכל';
+      const shown = inK.filter(p => (effCat === 'הכל' || catOf(p) === effCat) && (!q || q.split(/\s+/).every(t => p.name.includes(t) || (p.sku || '').includes(t))));
       const shownGroups = {};
       shown.forEach(p => { (shownGroups[catOf(p)] = shownGroups[catOf(p)] || []).push(p); });
       const ks = kStyle(activeKashrut);
@@ -1893,9 +1895,9 @@
               </label>
               {catsHere.length > 1 && (
                 <div className="so-cats">
-                  <button className="so-cat" aria-pressed={invCat === 'הכל'} onClick={() => setInvCat('הכל')}>הכל <span className="n">{inK.length}</span></button>
+                  <button className="so-cat" aria-pressed={effCat === 'הכל'} onClick={() => setInvCat('הכל')}>הכל <span className="n">{inK.length}</span></button>
                   {catsHere.map(c => (
-                    <button key={c} className="so-cat" aria-pressed={invCat === c} onClick={() => setInvCat(c)}>
+                    <button key={c} className="so-cat" aria-pressed={effCat === c} onClick={() => setInvCat(c)}>
                       <LineIcon name={c} />{c} <span className="n">{catGroups[c].length}</span>
                     </button>
                   ))}
@@ -5647,7 +5649,7 @@ setTimeout(function(){
       );
     };
 
-    const ProductListEditor = ({ items, setItems, kashrutList }) => {
+    const ProductListEditor = ({ items, setItems, kashrutList, onRenameProduct }) => {
       const [openFilter, setOpenFilter] = useState(null);
       const [searchName, setSearchName] = useState('');
       const [activeCats, setActiveCats] = useState(new Set());
@@ -5673,11 +5675,25 @@ setTimeout(function(){
 
       const [editingName, setEditingName] = useState({ id: null, value: '' });
 
-      // שינוי שם חל רק על השורה שנערכה — לא על כל המוצרים באותו שם
-      const commitRename = (id, originalName) => {
+      // שינוי שם חל רק על המוצר שנערך (אותה כשרות) — ומעביר איתו את המלאי והתנועות בקירור, כדי שלא יתאפסו
+      const [renaming, setRenaming] = useState(false);
+      const commitRename = async (id, originalName) => {
         const trimmed = editingName.value.trim();
-        if (trimmed && trimmed !== originalName) updateProduct(id, 'name', trimmed);
         setEditingName({ id: null, value: '' });
+        if (!trimmed || trimmed === originalName || renaming) return;
+        const row = items.find(p => p.id === id);
+        if (!row) return;
+        const k = row.kashrut || '';
+        if (items.some(p => p.id !== id && p.name === trimmed && (p.kashrut || '') === k)) {
+          alert(`כבר קיים מוצר בשם "${trimmed}" בכשרות ${k}. השם לא שונה.`);
+          return;
+        }
+        setRenaming(true);
+        const ok = onRenameProduct ? await onRenameProduct(originalName, trimmed, k) : true;
+        setRenaming(false);
+        if (!ok) { alert('שינוי השם לא נשמר (בעיית חיבור). המלאי לא השתנה — נסו שוב.'); return; }
+        // כל השורות של אותו מוצר ואותה כשרות (אם יש שורה נפרדת לטרי/קפוא) — המלאי שלהן משותף
+        setItems(prev => prev.map(p => (p.id === id || (p.name === originalName && (p.kashrut || '') === k)) ? { ...p, name: trimmed } : p));
       };
 
       const openAddModal = () => {
@@ -8339,7 +8355,7 @@ setTimeout(function(){
       );
     };
 
-    const ListsManagementView = ({ productsList, setProductsList, couriersList, setCouriersList, kashrutList, setKashrutList, butchersList, setButchersList, frozenProductsList, setFrozenProductsList, neighborhoodData, setNeighborhoodData, orderFormSkuMap, setOrderFormSkuMap }) => {
+    const ListsManagementView = ({ onRenameProduct, productsList, setProductsList, couriersList, setCouriersList, kashrutList, setKashrutList, butchersList, setButchersList, frozenProductsList, setFrozenProductsList, neighborhoodData, setNeighborhoodData, orderFormSkuMap, setOrderFormSkuMap }) => {
       const [listTab, setListTab] = useState(() => { try { return localStorage.getItem('so-lists-tab') || 'products'; } catch { return 'products'; } });
       const pick = (id) => { setListTab(id); try { localStorage.setItem('so-lists-tab', id); } catch {} };
       const tabs = [
@@ -8357,7 +8373,7 @@ setTimeout(function(){
               <button key={id} role="tab" aria-selected={listTab === id} onClick={() => pick(id)}><LineIcon name={ic} />{label}{n != null && <span className="cnt">{n}</span>}</button>
             ))}
           </div>
-          {listTab === 'products' && <ProductListEditor items={frozenProductsList} setItems={setFrozenProductsList} kashrutList={kashrutList} />}
+          {listTab === 'products' && <ProductListEditor items={frozenProductsList} setItems={setFrozenProductsList} kashrutList={kashrutList} onRenameProduct={onRenameProduct} />}
           {listTab === 'hoods' && <NeighborhoodEditor neighborhoodData={neighborhoodData} setNeighborhoodData={setNeighborhoodData} />}
           {listTab === 'butchers' && <ListEditor title="קצבים" items={butchersList} setItems={setButchersList} placeholder="הזיני שם קצב חדש..." />}
           {listTab === 'kashrut' && <ListEditor title="סוגי כשרות פעילים" items={kashrutList} setItems={setKashrutList} placeholder="הזיני סוג כשרות חדש..." showColor={true} />}
@@ -9490,14 +9506,14 @@ setTimeout(function(){
     // ===[APP]===
     // --- Main App Component ---
     function App() {
+      // פתיחת המערכת / כניסה — תמיד למלאי סחורה כללי (אם למשתמש אין הרשאה — לעמוד הראשון שמותר לו)
+      const landingTab = (u) => {
+        if (!u || u.is_admin) return 'inventory';
+        const allowed = u.permissions?.pages || [];
+        return allowed.includes('inventory') ? 'inventory' : (allowed[0] || 'orders');
+      };
       const [activeTab, setActiveTab] = useState(() => {
-        const stored = localStorage.getItem('activeTab') || 'orders';
-        try {
-          const u = JSON.parse(localStorage.getItem('appUser'));
-          if (!u || u.is_admin) return stored;
-          const allowed = u.permissions?.pages || [];
-          return allowed.includes(stored) ? stored : (allowed[0] || 'orders');
-        } catch { return stored; }
+        try { return landingTab(JSON.parse(localStorage.getItem('appUser'))); } catch { return 'inventory'; }
       });
       const navigateTo = useCallback((tabId) => { setActiveTab(tabId); localStorage.setItem('activeTab', tabId); }, []);
       const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -9538,6 +9554,54 @@ setTimeout(function(){
         ),
       ]);
       const [frozenStock, setFrozenStock] = useState(initFrozenStock);
+
+      // שינוי שם מוצר: המלאי והתנועות בקירור מחוברים לשם|כשרות — מעבירים אותם לשם החדש כדי שהמלאי לא יתאפס.
+      // קודם הקירורים בשרת (אם משהו נכשל — מחזירים את מה שכבר עודכן), ואז מלאי סופר עוף + מלאי טרי
+      const renameProductData = async (oldName, newName, kashrut) => {
+        const k = kashrut || '';
+        const match = pr => pr && (pr.name || '') === oldName && (pr.kashrut || '') === k;
+        const fix = arr => (arr || []).map(pr => match(pr) ? { ...pr, name: newName } : pr);
+        const tables = ['beit_shemesh_shipments', 'beit_shemesh_withdrawals', 'gavash_shipments', 'gavash_withdrawals'];
+        const done = []; // [טבלה, id, payload מקורי] — להחזרה אם משהו נכשל
+        let failed = null;
+        for (const t of tables) {
+          const res = await fetchAll(() => db.from(t).select('*').order('id'));
+          if (res.error) { failed = res.error; break; }
+          for (const row of res.data || []) {
+            const hit = (row.products || []).some(match) || (row.pallets || []).some(p => (p.products || []).some(match));
+            if (!hit) continue;
+            const orig = {}, next = {};
+            if (Array.isArray(row.products)) { orig.products = row.products; next.products = fix(row.products); }
+            if (Array.isArray(row.pallets))  { orig.pallets = row.pallets;   next.pallets = row.pallets.map(p => ({ ...p, products: fix(p.products) })); }
+            const { error } = await db.from(t).update(next).eq('id', row.id);
+            if (error) { failed = error; break; }
+            done.push([t, row.id, orig]);
+          }
+          if (failed) break;
+        }
+        if (failed) {
+          for (const [t, id, orig] of done) await db.from(t).update(orig).eq('id', id);
+          reportSaveError('שינוי שם מוצר', failed);
+          return false;
+        }
+        const moveKeys = (obj) => {
+          const n = { ...obj };
+          const pre = `STICKER|${oldName}|${k}|`;
+          Object.keys(obj).forEach(key => {
+            let to = null;
+            if (key === `${oldName}|${k}`) to = `${newName}|${k}`;
+            else if (key.startsWith(pre)) to = `STICKER|${newName}|${k}|${key.slice(pre.length)}`;
+            if (!to) return;
+            n[to] = (Number(n[to]) || 0) + (Number(obj[key]) || 0);
+            delete n[key];
+          });
+          return n;
+        };
+        setFrozenStock(prev => moveKeys(prev));
+        setStock(prev => moveKeys(prev));
+        coldBalanceCache.bs = null; coldBalanceCache.gv = null; // יתרות הקירור ייטענו מחדש בשם החדש
+        return true;
+      };
 
       // 2. הזמנות לקוחות
       // נטענות מהשרת — בלי הזמנת דוגמה (שעלולה להישמר בטעות)
@@ -9882,7 +9946,7 @@ setTimeout(function(){
           case 'contacts':
             return <ContactsView contactsList={contactsList} setContactsList={setContactsList} />;
           case 'lists':
-            return <ListsManagementView productsList={[]} setProductsList={()=>{}} couriersList={couriersList} setCouriersList={setCouriersList} kashrutList={kashrutList} setKashrutList={setKashrutList} butchersList={butchersList} setButchersList={setButchersList} frozenProductsList={frozenProductsList} setFrozenProductsList={setFrozenProductsList} neighborhoodData={neighborhoodData} setNeighborhoodData={setNeighborhoodData} orderFormSkuMap={orderFormSkuMap} setOrderFormSkuMap={setOrderFormSkuMap} />;
+            return <ListsManagementView onRenameProduct={renameProductData} productsList={[]} setProductsList={()=>{}} couriersList={couriersList} setCouriersList={setCouriersList} kashrutList={kashrutList} setKashrutList={setKashrutList} butchersList={butchersList} setButchersList={setButchersList} frozenProductsList={frozenProductsList} setFrozenProductsList={setFrozenProductsList} neighborhoodData={neighborhoodData} setNeighborhoodData={setNeighborhoodData} orderFormSkuMap={orderFormSkuMap} setOrderFormSkuMap={setOrderFormSkuMap} />;
           case 'archive':
             return <ArchiveView orders={orders} setOrders={setOrders} kashrutList={kashrutList} />;
           case 'stats':
@@ -9902,7 +9966,7 @@ setTimeout(function(){
         }
       };
 
-      if (!appUser) return <LoginScreen onLogin={user => { setAppUser(user); }} />;
+      if (!appUser) return <LoginScreen onLogin={user => { setAppUser(user); navigateTo(landingTab(user)); }} />;
 
       if (loadError && !appLoading) return (
         <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
