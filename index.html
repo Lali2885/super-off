@@ -7878,76 +7878,69 @@ setTimeout(function(){
         XLSX.writeFile(wb, `תעודת-יציאה-${shipment.date}${pallet.number ? '-יציאה'+pallet.number : ''}.xlsx`);
       };
 
+      // דוח מצב מלאי גב"ש — עמודות: כשרות, מק"ט, מוצר, יתרה. רק מוצרים עם יתרה (כמו במסך), שורה לא נחתכת בין עמודים
       const exportInventoryStatePdf = async () => {
         const { jsPDF } = window.jspdf;
         const date = new Date().toLocaleDateString('he-IL');
-        const sorted = [...inventoryMap].sort((a, b) => {
-          const ai = kashrutList.findIndex(k => k.name === (a.kashrut || ''));
-          const bi = kashrutList.findIndex(k => k.name === (b.kashrut || ''));
-          return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
-        });
-        let lastKashrut2 = null;
-        let rowIdx2 = 0;
-        const rows = sorted.map((item) => {
-          const balance = item.totalIn - item.totalOut;
-          const k = item.kashrut || '-';
-          let sep = '';
-          if (k !== lastKashrut2) {
-            sep = `<tr><td colspan="7" style="padding:4px 6px;border:none;background:#555;color:#fff;font-weight:bold;font-size:11px;">${k}</td></tr>`;
-            rowIdx2 = 0;
-          }
-          lastKashrut2 = k;
-          const bg = rowIdx2++ % 2 === 0 ? '#ffffff' : '#f5f5f5';
-          return sep + `<tr style="background:${bg};">
-            <td style="padding:3px 5px;border:1px solid #bbb;">${item.name}</td>
-            <td style="padding:3px 5px;border:1px solid #bbb;text-align:center;">${item.sku || ''}</td>
-            <td style="padding:3px 5px;border:1px solid #bbb;text-align:center;">${k}</td>
-            <td style="padding:3px 5px;border:1px solid #bbb;text-align:center;">${item.dateType || '-'}</td>
-            <td style="padding:3px 5px;border:1px solid #bbb;text-align:center;">${item.totalIn}</td>
-            <td style="padding:3px 5px;border:1px solid #bbb;text-align:center;">${item.totalOut}</td>
-            <td style="padding:3px 5px;border:1px solid #bbb;text-align:center;font-weight:bold;">${balance}</td>
-          </tr>`;
-        }).join('');
-        const html = `<div style="font-family:Arial,sans-serif;direction:rtl;padding:12px;width:700px;font-size:11px;">
-          <div style="margin-bottom:6px;font-weight:bold;font-size:12px;">מצב מלאי — קירור גב"ש — ${date}</div>
-          <table style="width:100%;border-collapse:collapse;">
-            <thead><tr style="background:#444;color:#fff;">
-              <th style="padding:4px 5px;border:1px solid #555;text-align:right;">מוצר</th>
-              <th style="padding:4px 5px;border:1px solid #555;text-align:center;">מקט</th>
-              <th style="padding:4px 5px;border:1px solid #555;text-align:center;">כשרות</th>
-              <th style="padding:4px 5px;border:1px solid #555;text-align:center;">סימון</th>
-              <th style="padding:4px 5px;border:1px solid #555;text-align:center;">נכנס</th>
-              <th style="padding:4px 5px;border:1px solid #555;text-align:center;">נמשך</th>
-              <th style="padding:4px 5px;border:1px solid #555;text-align:center;">יתרה</th>
-            </tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>`;
-        const container = document.createElement('div');
-        container.style.cssText = 'position:fixed;top:-9999px;right:-9999px;';
-        container.innerHTML = safeHtml(html);
-        document.body.appendChild(container);
-        const canvas = await window.html2canvas(container, { scale: 2, useCORS: true });
-        document.body.removeChild(container);
+        const kOrder = (it) => { const i = kashrutList.findIndex(k => k.name === (it.kashrut || '')); return i === -1 ? 999 : i; };
+        const items = inventoryMap.filter(it => gvBal(it) !== 0)
+          .sort((a, b) => kOrder(a) - kOrder(b) || (a.kashrut || '').localeCompare(b.kashrut || '', 'he') || gvBySku(a, b));
+        if (!items.length) { alert('אין כרגע מלאי בקירור גב"ש'); return; }
+        const total = items.reduce((s, it) => s + gvBal(it), 0);
+        const PER_PAGE = 32;
+        const pages = [];
+        for (let i = 0; i < items.length; i += PER_PAGE) pages.push(items.slice(i, i + PER_PAGE));
+        const cell = 'padding:0 10px;height:27px;line-height:27px;vertical-align:middle;white-space:nowrap;';
+        const head = 'padding:0 10px;height:32px;line-height:32px;vertical-align:middle;';
         const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
         const pageW = doc.internal.pageSize.getWidth();
-        const pageH = doc.internal.pageSize.getHeight();
-        const pageHpx = Math.round((pageH / pageW) * canvas.width);
-        let y = 0;
-        let first = true;
-        while (y < canvas.height) {
-          if (!first) doc.addPage();
-          first = false;
-          const sliceH = Math.min(pageHpx, canvas.height - y);
-          const slice = document.createElement('canvas');
-          slice.width = canvas.width;
-          slice.height = sliceH;
-          slice.getContext('2d').drawImage(canvas, 0, y, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-          doc.addImage(slice.toDataURL('image/png'), 'PNG', 0, 0, pageW, (sliceH / canvas.width) * pageW);
-          y += pageHpx;
-        }
-        if (first) doc.text('אין נתוני מלאי', 105, 40, { align: 'center' });
-        doc.save(`מצב-מלאי-קירור-גבש-${date.replace(/\//g, '-')}.pdf`);
+        // Tailwind הופך img ל-block, ואז html2canvas מצייר את הטקסט נמוך מדי וחותך אותו — מבטלים רק בזמן יצירת הדוח
+        const fix = document.createElement('style');
+        fix.textContent = 'img{display:inline-block !important}';
+        document.head.appendChild(fix);
+        try {
+          for (let pi = 0; pi < pages.length; pi++) {
+            const rows = pages[pi].map((it, i) => {
+              const b = gvBal(it);
+              const newK = i > 0 && (pages[pi][i - 1].kashrut || '') !== (it.kashrut || '');
+              const line = newK ? 'border-top:2px solid #1e293b;' : 'border-top:1px solid #dbe1e8;';
+              return `<tr style="background:${i % 2 ? '#f6f8fa' : '#ffffff'};">
+                <td style="${cell}${line}font-weight:bold;color:${kStyle(it.kashrut).ink};">${escHtml(it.kashrut || '—')}</td>
+                <td style="${cell}${line}text-align:center;color:#475569;">${escHtml(it.sku || '—')}</td>
+                <td style="${cell}${line}font-weight:bold;">${escHtml(it.name)}${it.dateType ? ` (${escHtml(it.dateType)})` : ''}</td>
+                <td style="${cell}${line}text-align:center;font-weight:bold;font-size:15px;${b < 0 ? 'color:#b91c1c;' : ''}"><span dir="ltr">${b}</span></td>
+              </tr>`;
+            }).join('');
+            const foot = pi === pages.length - 1 ? `<tr style="background:#e2e8f0;">
+                <td colspan="3" style="${head}border-top:2px solid #1e293b;font-weight:bold;">סה״כ קרטונים</td>
+                <td style="${head}border-top:2px solid #1e293b;text-align:center;font-weight:bold;font-size:15px;"><span dir="ltr">${total}</span></td>
+              </tr>` : '';
+            const html = `<div style="font-family:Arial,sans-serif;direction:rtl;padding:26px 30px;width:760px;box-sizing:border-box;background:#fff;color:#1e293b;">
+              <div style="font-size:21px;line-height:30px;font-weight:bold;">מצב מלאי — קירור גב״ש</div>
+              <div style="font-size:12px;line-height:20px;color:#64748b;margin-bottom:10px;">נכון לתאריך ${date} | ${items.length} מוצרים | הכמויות בקרטונים${pages.length > 1 ? ` | עמוד ${pi + 1} מתוך ${pages.length}` : ''}</div>
+              <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;">
+                <colgroup><col style="width:110px"><col style="width:120px"><col><col style="width:100px"></colgroup>
+                <thead><tr style="background:#1e293b;color:#ffffff;">
+                  <th style="${head}text-align:right;">כשרות</th>
+                  <th style="${head}text-align:center;">מק״ט</th>
+                  <th style="${head}text-align:right;">מוצר</th>
+                  <th style="${head}text-align:center;">יתרה</th>
+                </tr></thead>
+                <tbody>${rows}${foot}</tbody>
+              </table>
+            </div>`;
+            const container = document.createElement('div');
+            container.style.cssText = 'position:fixed;top:-9999px;right:-9999px;';
+            container.innerHTML = safeHtml(html);
+            document.body.appendChild(container);
+            let canvas;
+            try { canvas = await window.html2canvas(container, { scale: 2, useCORS: true }); }
+            finally { document.body.removeChild(container); }
+            if (pi > 0) doc.addPage();
+            doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, pageW, (canvas.height * pageW) / canvas.width, undefined, 'FAST');
+          }
+        } finally { document.head.removeChild(fix); }
+        doc.save(`מצב-מלאי-קירור-גבש-${date.replace(/[./]/g, '-')}.pdf`);
       };
 
       if (loading) return <div className="flex items-center justify-center py-20 text-gray-400 text-lg">טוען נתונים...</div>;
