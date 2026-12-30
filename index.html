@@ -9175,18 +9175,45 @@ setTimeout(function(){
       } catch {}
     };
     // חלונית של המחשב כשלא עובדים עכשיו במערכת: ממוזערת, בלשונית אחרת, או גלויה מאחורי תוכנה אחרת
-    const chatPopup = async (title, body) => {
-      const opts = { body, tag: 'so-chat', renotify: true, requireInteraction: true, icon: 'icon-192.png', dir: 'rtl', lang: 'he' };
+    const chatPopup = async (title, body, id) => {
+      const opts = { body, tag: 'so-chat', renotify: true, requireInteraction: true, icon: 'icon-192.png', badge: 'badge-96.png', dir: 'rtl', lang: 'he', data: { id, lines: [body], count: 1 } };
       const reg = await navigator.serviceWorker?.getRegistration();
+      if (id && (await reg?.getNotifications({ tag: 'so-chat' }))?.some(n => n.data?.id >= id)) return; // כבר הגיעה דרך השרת
       if (reg?.active) await reg.showNotification(title, opts);
       else { const n = new Notification(title, opts); n.onclick = () => { window.focus(); n.close(); }; }
     };
     const chatNotify = async (m) => {
       try {
         if ((!document.hidden && document.hasFocus()) || !('Notification' in window) || Notification.permission !== 'granted') return;
-        await chatPopup(`הודעה מ${m.sender_name}`, m.body);
+        await chatPopup(`הודעה מ${m.sender_name}`, m.body, m.id);
       } catch (e) { console.error('[chat-notify]', e); }
     };
+
+    // התראות דרך השרת, גם כשהמערכת סגורה או כשהטלפון "מרדים" אותה (api/push.js, db/10_chat_push.sql).
+    // מחזיר true אם המכשיר הזה רשום. נקרא בכל פתיחה, כי הטלפון מחליף רישום מדי פעם
+    const chatPushOn = async () => {
+      try {
+        if (!('PushManager' in window) || Notification.permission !== 'granted') return false;
+        const res = await fetch('./api/push', { cache: 'no-store' });
+        const key = res.ok ? (await res.json()).key : null;
+        if (!key) return false;
+        const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+        const reg = await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        const old = sub && new Uint8Array(sub.options.applicationServerKey || []);
+        if (sub && (old.length !== raw.length || old.some((b, i) => b !== raw[i]))) { await sub.unsubscribe(); sub = null; } // המפתח של השרת הוחלף
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+        const { error } = await db.rpc('chat_push_save', { p_sub: sub.toJSON(), p_device: /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'טלפון' : 'מחשב' });
+        if (error) throw error;
+        return true;
+      } catch (e) { console.error('[chat-push]', e); return false; }
+    };
+    const chatPushEndpoint = async () => (await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription())?.endpoint || null;
+    // יציאה מהמערכת: המכשיר הזה מפסיק לקבל הודעות. לא מעכב את היציאה יותר משתי שניות
+    const chatPushOff = () => Promise.race([
+      (async () => { try { const ep = await chatPushEndpoint(); if (ep) await db.rpc('chat_push_remove', { p_endpoint: ep }); } catch {} })(),
+      new Promise(r => setTimeout(r, 2000)),
+    ]);
 
     const useChat = (appUser, dataReady) => {
       const allowed = dataReady && canChat(appUser);
@@ -9243,6 +9270,12 @@ setTimeout(function(){
           setMsgs([]); setPending([]); setReady(false); setOpen(false);
         };
       }, [allowed, appUser?.id]);
+
+      useEffect(() => {
+        if (!allowed || !ready) return;
+        chatPushOn();
+        if (new URLSearchParams(location.search).has('chat')) { setOpen(true); history.replaceState(null, '', location.pathname + location.hash); } // נפתח מלחיצה על התראה
+      }, [allowed, ready]);
 
       // צליל לכל הודעה חדשה; באריזה (רועש שם) חוזר כל 20 שניות עד שמישהו רואה
       useEffect(() => {
@@ -9438,9 +9471,16 @@ setTimeout(function(){
         let p = ('Notification' in window) ? Notification.permission : 'denied';
         if (p === 'default') { try { p = await Notification.requestPermission(); } catch { p = 'denied'; } setPerm(p); }
         if (p !== 'granted') { setTested('ההתראות חסומות כאן. באפליקציה: שלוש הנקודות למעלה, פרטי האפליקציה, הרשאות, התראות: מותר. אחר כך לסגור ולפתוח מחדש.'); return; }
+        const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+        const help = phone ? 'לא קפץ כלום? בהגדרות הטלפון, התראות, לאפשר את סופר עוף ואת Chrome.' : 'לא קפץ כלום? Windows חוסם: הגדרות, מערכת, הודעות. להפעיל את ההודעות, את סופר עוף ואת Google Chrome, לסמן "הצג באנרים" ולכבות "נא לא להפריע".';
         try {
-          await chatPopup('בדיקת התראה', 'אם רואים את זה, ההתראות עובדות במחשב הזה.');
-          setTested('נשלחה עכשיו התראת בדיקה. לא קפץ כלום? Windows חוסם: הגדרות, מערכת, הודעות. להפעיל את ההודעות ואת הדפדפן שברשימה, ולכבות "נא לא להפריע".');
+          setTested('בודק...');
+          if (await chatPushOn()) {
+            const { data, error } = await db.rpc('chat_push_test', { p_endpoint: await chatPushEndpoint() });
+            if (!error && data) { setTested('המכשיר הזה רשום לקבל הודעות גם כשהמערכת סגורה. התראת בדיקה תקפוץ תוך כמה שניות. ' + help); return; }
+          }
+          await chatPopup('בדיקת התראה', 'אם רואים את זה, ההתראות עובדות במכשיר הזה.');
+          setTested('נשלחה עכשיו התראת בדיקה, אבל המכשיר הזה עוד לא רשום להודעות כשהמערכת סגורה. ' + help);
         } catch (e) { setTested('ההתראה נכשלה: ' + (e?.message || e)); }
       };
       const listRef = useRef(null);
@@ -9471,8 +9511,8 @@ setTimeout(function(){
           <div className="so-chat-h"><b>{chat.title}</b><button className="so-chat-test" onClick={testPopup}>בדיקת התראה</button><button className="so-iconbtn" onClick={() => chat.setOpen(false)} aria-label="סגירת הצ'אט">✕</button></div>
           {tested && <div className="so-chat-err" role="status">{tested} <button className="so-chat-test" onClick={() => setTested('')}>הבנתי</button></div>}
           {perm === 'default' && (
-            <button className="so-chat-perm" onClick={async () => { try { setPerm(await Notification.requestPermission()); } catch { setPerm('denied'); } }}>
-              לחצו כאן כדי לקבל הודעה גם כשעובדים בתוכנה אחרת
+            <button className="so-chat-perm" onClick={async () => { try { const p = await Notification.requestPermission(); setPerm(p); if (p === 'granted') chatPushOn(); } catch { setPerm('denied'); } }}>
+              לחצו כאן כדי לקבל הודעות גם כשהמערכת סגורה
             </button>
           )}
           <div className="so-chat-l custom-scrollbar" ref={listRef} aria-live="polite">
@@ -10263,8 +10303,9 @@ setTimeout(function(){
       }, []);
 
       // יציאה רק מהמחשב הזה (scope local). ברירת המחדל של הספרייה מנתקת את המשתמש בכל המחשבים
-      const handleSignOut = () => {
-        db.auth.signOut({ scope: 'local' });
+      const handleSignOut = async () => {
+        await chatPushOff(); // לפני היציאה, כל עוד יש חיבור
+        await db.auth.signOut({ scope: 'local' }).catch(() => {});
         localStorage.removeItem('appUser');
         setAppUser(null);
         dataLoadedRef.current = false;
