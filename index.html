@@ -6147,7 +6147,9 @@ setTimeout(function(){
 
     // גיבוי מלא — מוריד קובץ JSON עם כל הטבלאות. קריאה בלבד, לא משנה כלום בשרת
     const BACKUP_TABLES = ['orders', 'fresh_stock', 'frozen_stock', 'settings', 'inventory_log', 'frozen_stock_log',
-      'beit_shemesh_shipments', 'beit_shemesh_withdrawals', 'gavash_shipments', 'gavash_withdrawals', 'app_users'];
+      'beit_shemesh_shipments', 'beit_shemesh_withdrawals', 'gavash_shipments', 'gavash_withdrawals', 'app_users', 'chat_messages'];
+    // הצ'אט הוא תוספת: אם הטבלה עוד לא נוצרה או שהצ'אט בוטל (07_rollback_chat.sql) — מדלגים ומודיעים, והגיבוי של שאר הנתונים יורד כרגיל
+    const chatNotActive = (t, error) => t === 'chat_messages' && ['PGRST205', '42P01', '42501'].includes(error.code);
     const BackupCard = () => {
       const [status, setStatus] = useState('');
       const [busy, setBusy] = useState(false);
@@ -6159,6 +6161,7 @@ setTimeout(function(){
           // סיסמאות לא נכנסות לקובץ הגיבוי
           const cols = t === 'app_users' ? 'id,username,is_admin,active,permissions,created_at' : '*';
           const { data, error } = await fetchAll(() => db.from(t).select(cols).order('id'));
+          if (error && chatNotActive(t, error)) { counts.push('צ\'אט: לא פעיל, לא נכלל'); continue; }
           if (error) { setStatus(`הגיבוי נכשל בטבלה ${t}: ${error.message}. לא נוצר קובץ — נסו שוב.`); setBusy(false); return; }
           backup.tables[t] = data;
           counts.push(`${t}: ${data.length}`);
