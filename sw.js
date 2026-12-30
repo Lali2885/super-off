@@ -1,4 +1,4 @@
-const CACHE = 'super-off-v42';
+const CACHE = 'super-off-v43';
 // נתיבים יחסיים — האתר מוגש תחת /super-off/ ולא בשורש הדומיין
 const ASSETS = ['./', './index.html'];
 
@@ -28,4 +28,15 @@ self.addEventListener('fetch', e => {
       })
       .catch(() => caches.match(isPage ? './index.html' : req))
   );
+});
+
+// לחיצה על חלונית הודעה מהצ'אט: חוזרים למערכת ופותחים את הצ'אט
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const c = list[0];
+    if (!c) return self.clients.openWindow('./');
+    c.postMessage('open-chat');
+    return c.focus();
+  }));
 });

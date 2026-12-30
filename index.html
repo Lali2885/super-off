@@ -191,6 +191,45 @@
       .so-bottomnav .so-badge { position: absolute; top: .35rem; left: calc(50% - 1.9rem); margin: 0; }
     }
     @media print { .so-side, .so-bottomnav, .so-topbar { display: none !important; } }
+    /* צ'אט — כתב גדול ומודגש (בקשת יענקלה) */
+    .so-nav-btn.so-chat-nav { border: 1px solid #F5C9C9; background: #fff; font-weight: 800; min-height: 3rem; }
+    .so-nav-btn.so-chat-nav .so-ico { color: var(--brand); }
+    .so-nav-btn.so-chat-nav[aria-expanded="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .so-nav-btn.so-chat-nav[aria-expanded="true"] .so-ico { color: #fff; }
+    .so-nav-btn.so-chat-nav[aria-expanded="true"] .so-badge { background: #fff; color: var(--brand); }
+    .so-chat { width: 24rem; flex-shrink: 0; height: 100vh; display: flex; flex-direction: column; background: #fff; border-inline-start: 1px solid var(--line); }
+    .so-chat-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .9rem 1rem; border-bottom: 1px solid var(--line); font-size: 1.35rem; }
+    .so-chat-h b { font-weight: 900; }
+    .so-chat-perm { border: 0; border-bottom: 1px solid #FCD34D; background: #FEF3C7; color: #78350F; font-weight: 700; padding: .7rem 1rem; text-align: right; }
+    .so-chat-l { flex: 1; min-height: 0; overflow-y: auto; background: #FAF8F5; padding: .9rem; display: flex; flex-direction: column; gap: .6rem; }
+    .so-chat-empty { margin: auto; color: var(--muted); font-weight: 700; }
+    .so-chat-m { max-width: 88%; align-self: flex-end; background: #fff; border: 1px solid #CFCAC3; border-radius: .9rem; padding: .55rem .85rem; overflow-wrap: anywhere; }
+    .so-chat-m.me { align-self: flex-start; background: #FDECEC; border-color: #F5C9C9; }
+    .so-chat-m.new { border: 3px solid var(--brand); }
+    .so-chat-m p { margin: 0; font-size: 1.45rem; font-weight: 800; line-height: 1.35; white-space: pre-wrap; }
+    .so-chat-m .who { font-size: .9rem; font-weight: 800; color: var(--brand); }
+    .so-chat-m small { font-size: .85rem; color: var(--muted); }
+    .so-chat-m small b { font-weight: 700; } .so-chat-m small b.read { color: var(--in); }
+    .so-chat-retry { border: 0; background: var(--brand); color: #fff; font-weight: 800; border-radius: .5rem; padding: .35rem .7rem; margin-top: .3rem; }
+    .so-chat-q { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .7rem .8rem 0; }
+    .so-chat-q button { min-height: 3.2rem; border: 2px solid #86C79B; border-radius: .8rem; background: var(--in-bg); color: var(--in); font-size: 1.2rem; font-weight: 900; }
+    .so-chat-f { display: flex; gap: .5rem; padding: .8rem; }
+    .so-chat-f textarea { flex: 1; min-width: 0; resize: none; border: 1px solid #8A8580; border-radius: .7rem; padding: .5rem .7rem; font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
+    .so-chat-f .so-btn { font-size: 1.1rem; font-weight: 800; }
+    .so-chat-alert { position: fixed; z-index: 90; top: 1.2rem; left: 50%; transform: translateX(-50%); width: min(44rem, calc(100vw - 2rem)); background: var(--brand); color: #fff; border: 4px solid #fff; border-radius: 1.2rem; padding: 1.2rem 1.5rem; box-shadow: 0 0 0 100vmax rgba(20,18,16,.45); }
+    .so-chat-alert .who { font-size: 1.2rem; font-weight: 800; }
+    .so-chat-alert .txt { font-size: 2.4rem; font-weight: 900; line-height: 1.25; margin: .3rem 0 1rem; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; white-space: pre-wrap; }
+    .so-chat-alert .acts { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .so-chat-alert button { flex: 1 1 9rem; min-height: 3.6rem; border: 2px solid #fff; border-radius: .8rem; background: transparent; color: #fff; font-size: 1.35rem; font-weight: 900; }
+    .so-chat-alert button.main { background: #fff; color: var(--brand); }
+    .so-chat-alert button:focus-visible { outline-color: #fff; }
+    @media (max-width: 1250px) { .so-chat { position: fixed; top: 0; left: 0; z-index: 55; box-shadow: 0 0 30px rgba(0,0,0,.25); } }
+    @media (max-width: 860px) {
+      .so-chat { width: 100%; height: 100dvh; z-index: 70; }
+      .so-bottomnav.has-chat { grid-template-columns: repeat(5, 1fr); }
+      .so-chat-alert .txt { font-size: 1.7rem; }
+    }
+    @media print { .so-chat, .so-chat-alert { display: none !important; } }
 
     /* ===== מסך מלאי ===== */
     .so-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -841,6 +880,7 @@
     // ===[NEW DESIGN]===
     // אייקוני קו (מהדמו v3) — במקום אימוג'י
     const LINE_ICONS = {
+      chat: <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 20.5l1.5-4.6A8.4 8.4 0 1 1 21 11.5z"/>,
       dash: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></>,
       cart: <><path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.8h8.2a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="9.5" cy="20.5" r="1"/><circle cx="17.5" cy="20.5" r="1"/></>,
       truck: <><path d="M1 5h13v11H1zM14 9h4l3 3.5V16h-7"/><circle cx="5" cy="18.5" r="1.8"/><circle cx="17.5" cy="18.5" r="1.8"/></>,
@@ -9081,6 +9121,209 @@ setTimeout(function(){
     // אימייל פנימי ל-Supabase Auth — תואם ל-public.so_email בשרת (db/01_auth_prepare.sql)
     const soEmail = async (username) => (await hashPassword(username)).slice(0, 32) + '@superoff.local';
 
+    // ===[CHAT]=== צ'אט בין המנהל למחלקת האריזה (db/06_chat.sql). בלי הטבלה או בלי הרשאה הכפתור פשוט לא מופיע
+    const CHAT_QUICK = ['קיבלתי', 'בטיפול', 'מוכן', 'חסר במלאי'];
+    const canChat = (u) => !!u && (u.is_admin || (u.permissions?.pages || []).includes('chat'));
+    const CHAT_LIMIT = 200;
+
+    // צליל: הדפדפן מרשה רק אחרי לחיצה או הקשה ראשונה בדף
+    let chatAudio = null;
+    const chatAudioCtx = () => { const C = window.AudioContext || window.webkitAudioContext; if (!chatAudio && C) chatAudio = new C(); return chatAudio; };
+    ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { try { const c = chatAudioCtx(); if (c && c.state !== 'running') c.resume(); } catch {} }));
+    const chatBeep = () => {
+      try {
+        const c = chatAudioCtx();
+        if (!c || c.state !== 'running') return;
+        [[0, 880], [.2, 1175], [.4, 880], [.6, 1175]].forEach(([d, f]) => {
+          const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d;
+          o.type = 'square'; o.frequency.value = f; o.connect(g); g.connect(c.destination);
+          g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .18);
+          o.start(t); o.stop(t + .2);
+        });
+      } catch {}
+    };
+    // חלונית של המחשב כשהמערכת ממוזערת או בלשונית אחרת
+    const chatNotify = async (m) => {
+      try {
+        if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+        const reg = await navigator.serviceWorker?.getRegistration();
+        await reg?.showNotification(`הודעה מ${m.sender_name}`, { body: m.body, tag: 'so-chat', renotify: true, requireInteraction: true, icon: 'icon-192.png', dir: 'rtl', lang: 'he' });
+      } catch {}
+    };
+
+    const useChat = (appUser, dataReady) => {
+      const allowed = dataReady && canChat(appUser);
+      const mySide = !!appUser?.is_admin;
+      const [ready, setReady] = useState(false);
+      const [open, setOpen] = useState(false);
+      const [msgs, setMsgs] = useState([]);       // הודעות מהשרת, לפי id
+      const [pending, setPending] = useState([]); // נשלחות עכשיו או שנכשלו
+      const msgsRef = useRef([]);
+      const markedRef = useRef(0);
+      const alertedRef = useRef(0);
+
+      const merge = (rows) => {
+        const map = new Map(msgsRef.current.map(m => [m.id, m]));
+        rows.forEach(r => { const old = map.get(r.id); map.set(r.id, { ...r, read_at: r.read_at || old?.read_at || null }); });
+        const next = [...map.values()].sort((a, b) => a.id - b.id).slice(-CHAT_LIMIT);
+        msgsRef.current = next;
+        setMsgs(next);
+        const got = new Set(rows.map(r => r.client_id));
+        setPending(p => p.some(x => got.has(x.client_id)) ? p.filter(x => !got.has(x.client_id)) : p);
+      };
+      const unread = msgs.filter(m => m.from_admin !== mySide && !m.read_at);
+      const lastUnread = unread[unread.length - 1] || null;
+
+      useEffect(() => {
+        if (!allowed) return;
+        let alive = true;
+        const loadAll = async () => {
+          const res = await db.from('chat_messages').select('*').order('id', { ascending: false }).limit(CHAT_LIMIT);
+          if (!alive || res.error) return;
+          merge(res.data || []);
+          setReady(true);
+        };
+        // רשת ביטחון אם החיבור החי נותק: פעם בחצי דקה רק הודעות חדשות
+        const loadNew = async () => {
+          const last = msgsRef.current[msgsRef.current.length - 1]?.id || 0;
+          const res = await db.from('chat_messages').select('*').gt('id', last).order('id');
+          if (alive && !res.error && res.data?.length) merge(res.data);
+        };
+        loadAll();
+        const ch = db.channel('chat-sync')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, (p) => { if (alive && p.new?.id) merge([p.new]); })
+          .subscribe((st) => { if (st === 'SUBSCRIBED') loadAll(); });
+        const timer = setInterval(loadNew, 30000);
+        const onVisible = () => { if (document.visibilityState === 'visible') loadAll(); };
+        document.addEventListener('visibilitychange', onVisible);
+        const onSw = (e) => { if (e.data === 'open-chat') setOpen(true); };
+        navigator.serviceWorker?.addEventListener('message', onSw);
+        return () => {
+          alive = false; db.removeChannel(ch); clearInterval(timer);
+          document.removeEventListener('visibilitychange', onVisible);
+          navigator.serviceWorker?.removeEventListener('message', onSw);
+          msgsRef.current = []; markedRef.current = 0; alertedRef.current = 0;
+          setMsgs([]); setPending([]); setReady(false); setOpen(false);
+        };
+      }, [allowed, appUser?.id]);
+
+      // צליל לכל הודעה חדשה; באריזה (רועש שם) חוזר כל 20 שניות עד שמישהו רואה
+      useEffect(() => {
+        if (!lastUnread) return;
+        if (lastUnread.id > alertedRef.current) { alertedRef.current = lastUnread.id; chatBeep(); chatNotify(lastUnread); }
+        if (mySide) return;
+        const t = setInterval(chatBeep, 20000);
+        return () => clearInterval(t);
+      }, [lastUnread?.id]);
+
+      // כותרת הלשונית מראה שיש הודעה
+      useEffect(() => {
+        if (!unread.length) return;
+        const base = document.title;
+        document.title = `(${unread.length}) הודעה חדשה`;
+        return () => { document.title = base; };
+      }, [unread.length]);
+
+      const markRead = async () => {
+        const last = lastUnread;
+        if (!last || markedRef.current >= last.id) return;
+        markedRef.current = last.id;
+        const { error } = await db.rpc('chat_mark_read', { p_up_to: last.id });
+        if (error) { markedRef.current = 0; return; }
+        const at = new Date().toISOString();
+        merge(msgsRef.current.filter(m => m.id <= last.id && m.from_admin !== mySide && !m.read_at).map(m => ({ ...m, read_at: at })));
+      };
+      // "נקרא" רק כשבאמת יש מישהו ליד המחשב: הצ'אט פתוח והיתה תזוזה או הקשה אחרי שההודעה הגיעה
+      useEffect(() => {
+        if (!open || !lastUnread) return;
+        const seen = () => { if (!document.hidden) markRead(); };
+        const evs = ['pointerdown', 'pointermove', 'keydown'];
+        evs.forEach(e => window.addEventListener(e, seen));
+        return () => evs.forEach(e => window.removeEventListener(e, seen));
+      }, [open, lastUnread?.id]);
+
+      const push = async (item) => {
+        setPending(p => [...p.filter(x => x.client_id !== item.client_id), { ...item, failed: false }]);
+        let res;
+        try { res = await db.rpc('chat_send', { p_client_id: item.client_id, p_body: item.body }); } catch (error) { res = { error }; }
+        const row = Array.isArray(res.data) ? res.data[0] : res.data;
+        if (res.error || !row?.id) setPending(p => p.map(x => x.client_id === item.client_id ? { ...x, failed: true } : x));
+        else merge([row]);
+      };
+      const send = (body) => { const b = body.trim().slice(0, 1000); if (!b) return; markRead(); push({ client_id: crypto.randomUUID(), body: b }); };
+      return { ready: allowed && ready, open, setOpen, msgs, pending, unread, lastUnread, mySide, send, retry: push, markRead, title: mySide ? 'צ\'אט עם האריזה' : 'צ\'אט עם המנהל' };
+    };
+
+    const ChatButton = ({ chat, className }) => (
+      <button className={className} aria-expanded={chat.open} onClick={() => { if (!chat.open) chat.markRead(); chat.setOpen(!chat.open); }}>
+        <LineIcon name="chat" /><span>{className ? chat.title : 'צ\'אט'}</span>
+        {chat.unread.length > 0 && <span className="so-badge">{chat.unread.length}</span>}
+      </button>
+    );
+
+    const ChatPanel = ({ chat }) => {
+      const [text, setText] = useState('');
+      const [perm, setPerm] = useState(() => ('Notification' in window) ? Notification.permission : 'denied');
+      const listRef = useRef(null);
+      useEffect(() => { const l = listRef.current; if (l) l.scrollTop = l.scrollHeight; }, [chat.msgs.length, chat.pending.length, chat.open]);
+      const submit = () => { chat.send(text); setText(''); };
+      const today = new Date().toLocaleDateString('he-IL');
+      const when = (iso) => {
+        const d = new Date(iso), day = d.toLocaleDateString('he-IL');
+        return (day === today ? '' : day + ' · ') + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+      };
+      if (!chat.open) {
+        if (!chat.lastUnread) return null;
+        const openIt = () => { chat.markRead(); chat.setOpen(true); };
+        return (
+          <div className="so-chat-alert" role="alert">
+            <div className="who">הודעה מ{chat.lastUnread.sender_name}{chat.unread.length > 1 ? ` (${chat.unread.length} הודעות)` : ''}</div>
+            <div className="txt">{chat.lastUnread.body}</div>
+            <div className="acts">
+              {!chat.mySide && CHAT_QUICK.slice(0, 2).map(q => <button key={q} onClick={() => chat.send(q)}>{q}</button>)}
+              <button className="main" onClick={openIt}>לפתיחה</button>
+            </div>
+          </div>
+        );
+      }
+      return (
+        <aside className="so-chat" aria-label={chat.title}>
+          <div className="so-chat-h"><b>{chat.title}</b><button className="so-iconbtn" onClick={() => chat.setOpen(false)} aria-label="סגירת הצ'אט">✕</button></div>
+          {perm === 'default' && (
+            <button className="so-chat-perm" onClick={async () => { try { setPerm(await Notification.requestPermission()); } catch { setPerm('denied'); } }}>
+              לחצו כאן כדי לקבל הודעה גם כשהמערכת ממוזערת
+            </button>
+          )}
+          <div className="so-chat-l custom-scrollbar" ref={listRef} aria-live="polite">
+            {!chat.msgs.length && !chat.pending.length && <div className="so-chat-empty">עוד אין הודעות. כתבו את הראשונה.</div>}
+            {chat.msgs.map(m => {
+              const me = m.from_admin === chat.mySide;
+              return (
+                <div key={m.id} className={`so-chat-m ${me ? 'me' : ''} ${!me && !m.read_at ? 'new' : ''}`}>
+                  {!me && <span className="who">{m.sender_name}</span>}
+                  <p>{m.body}</p>
+                  <small>{when(m.created_at)}{me && <b className={m.read_at ? 'read' : ''}>{m.read_at ? ' · ✓✓ נקרא' : ' · ✓ נשלח'}</b>}</small>
+                </div>
+              );
+            })}
+            {chat.pending.map(m => (
+              <div key={m.client_id} className="so-chat-m me">
+                <p>{m.body}</p>
+                {m.failed ? <button className="so-chat-retry" onClick={() => chat.retry(m)}>לא נשלח. לנסות שוב</button> : <small>שולח...</small>}
+              </div>
+            ))}
+          </div>
+          {!chat.mySide && <div className="so-chat-q">{CHAT_QUICK.map(q => <button key={q} onClick={() => chat.send(q)}>{q}</button>)}</div>}
+          <div className="so-chat-f">
+            <textarea rows="2" maxLength="1000" value={text} placeholder="כתיבת הודעה" aria-label="כתיבת הודעה" autoFocus
+              onChange={e => setText(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
+            <button className="so-btn primary" disabled={!text.trim()} onClick={submit}>שליחה</button>
+          </div>
+        </aside>
+      );
+    };
+
     const ALL_PAGES = [
       { id: 'inventory',    label: 'מלאי סחורה כללי' },
       { id: 'gavash',       label: 'קירור גב"ש' },
@@ -9094,6 +9337,7 @@ setTimeout(function(){
       { id: 'stats',        label: 'דוחות ובקרה' },
       { id: 'dashboard',    label: 'לוח בקרה' },
       { id: 'settings',     label: 'הגדרות' },
+      { id: 'chat',         label: 'צ\'אט עם המנהל' },
     ];
 
     const PAGE_FEATURES = {
@@ -9832,6 +10076,8 @@ setTimeout(function(){
         setDataReady(false);
       };
 
+      const chat = useChat(appUser, dataReady);
+
       const countStatus = (st) => { const n = orders.filter(o => o.status === st).length; return n > 0 ? n.toString() : null; };
       const menuItems = [
         { id: 'orders', group: 'תפעול', label: 'ניהול הזמנות', short: 'הזמנות', ico: 'cart', badge: orders.filter(o => o.status === 'new').length.toString() },
@@ -9927,6 +10173,7 @@ setTimeout(function(){
           {/* סיידבר כהה (מחשב) */}
           <nav className="so-side" aria-label="ניווט ראשי">
             <div className="so-logo"><div className="so-logo-mark">ס</div><div><b>סופר עוף</b><span>ניהול קצביה</span></div></div>
+            {chat.ready && <ChatButton chat={chat} className="so-nav-btn so-chat-nav" />}
             {menuGroups.map(([g, items]) => (
               <div key={g} className="so-nav-group">
                 <div className="so-nav-title">{g}</div>
@@ -9972,8 +10219,10 @@ setTimeout(function(){
             </div>
           </main>
 
+          {chat.ready && <ChatPanel chat={chat} />}
+
           {/* ניווט תחתון (נייד) */}
-          <nav className="so-bottomnav" aria-label="ניווט תחתון">
+          <nav className={`so-bottomnav ${chat.ready ? 'has-chat' : ''}`} aria-label="ניווט תחתון">
             {bottomItems.map(item => (
               <button key={item.id} aria-current={activeTab === item.id && !isMobileMenuOpen ? 'page' : undefined}
                 onClick={() => { navigateTo(item.id); setIsMobileMenuOpen(false); }}>
@@ -9981,6 +10230,7 @@ setTimeout(function(){
                 {item.badge && <span className={`so-badge ${item.dim ? 'dim' : ''}`}>{item.badge}</span>}
               </button>
             ))}
+            {chat.ready && <ChatButton chat={chat} />}
             <button aria-current={isMobileMenuOpen || !bottomItems.some(i => i.id === activeTab) ? 'page' : undefined}
               onClick={() => setIsMobileMenuOpen(o => !o)}>
               <LineIcon name="more" />עוד
