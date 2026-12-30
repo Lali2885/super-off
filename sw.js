@@ -1,4 +1,4 @@
-const CACHE = 'super-off-v40';
+const CACHE = 'super-off-v41';
 // נתיבים יחסיים — האתר מוגש תחת /super-off/ ולא בשורש הדומיין
 const ASSETS = ['./', './index.html'];
 
