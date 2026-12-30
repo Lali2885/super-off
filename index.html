@@ -239,6 +239,8 @@
     .so-voice .bar i { display: block; height: 100%; background: var(--brand); }
     .so-voice bdi { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
     .so-voice-err { font-weight: 700; color: #78350F; }
+    .so-authlost { position: fixed; z-index: 95; bottom: 0; inset-inline: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .8rem; padding: .9rem 1rem; background: #78350F; color: #fff; font-size: 1.15rem; font-weight: 800; }
+    .so-authlost button { min-height: 2.8rem; padding: 0 1.2rem; border: 0; border-radius: .7rem; background: #fff; color: #78350F; font-weight: 900; }
     .so-chat-alert { position: fixed; z-index: 90; top: 1.2rem; left: 50%; transform: translateX(-50%); width: min(44rem, calc(100vw - 2rem)); background: var(--brand); color: #fff; border: 4px solid #fff; border-radius: 1.2rem; padding: 1.2rem 1.5rem; box-shadow: 0 0 0 100vmax rgba(20,18,16,.45); }
     .so-chat-alert .who { font-size: 1.2rem; font-weight: 800; }
     .so-chat-alert .txt { font-size: 2.4rem; font-weight: 900; line-height: 1.25; margin: .3rem 0 1rem; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; white-space: pre-wrap; }
@@ -253,7 +255,7 @@
       .so-bottomnav.has-chat { grid-template-columns: repeat(5, 1fr); }
       .so-chat-alert .txt { font-size: 1.7rem; }
     }
-    @media print { .so-chat, .so-chat-alert { display: none !important; } }
+    @media print { .so-chat, .so-chat-alert, .so-authlost { display: none !important; } }
 
     /* ===== מסך מלאי ===== */
     .so-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -9172,7 +9174,7 @@ setTimeout(function(){
         });
       } catch {}
     };
-    // חלונית של המחשב כשהמערכת ממוזערת או בלשונית אחרת
+    // חלונית של המחשב כשלא עובדים עכשיו במערכת: ממוזערת, בלשונית אחרת, או גלויה מאחורי תוכנה אחרת
     const chatPopup = async (title, body) => {
       const opts = { body, tag: 'so-chat', renotify: true, requireInteraction: true, icon: 'icon-192.png', dir: 'rtl', lang: 'he' };
       const reg = await navigator.serviceWorker?.getRegistration();
@@ -9181,7 +9183,7 @@ setTimeout(function(){
     };
     const chatNotify = async (m) => {
       try {
-        if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+        if ((!document.hidden && document.hasFocus()) || !('Notification' in window) || Notification.permission !== 'granted') return;
         await chatPopup(`הודעה מ${m.sender_name}`, m.body);
       } catch (e) { console.error('[chat-notify]', e); }
     };
@@ -9265,6 +9267,7 @@ setTimeout(function(){
         markedRef.current = last.id;
         const { error } = await db.rpc('chat_mark_read', { p_up_to: last.id });
         if (error) { markedRef.current = 0; return; }
+        navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: 'so-chat' })).then(l => l?.forEach(n => n.close())).catch(() => {}); // נקרא: החלונית של Windows נסגרת
         const at = new Date().toISOString();
         merge(msgsRef.current.filter(m => m.id <= last.id && m.from_admin !== mySide && !m.read_at).map(m => ({ ...m, read_at: at })));
       };
@@ -9469,7 +9472,7 @@ setTimeout(function(){
           {tested && <div className="so-chat-err" role="status">{tested} <button className="so-chat-test" onClick={() => setTested('')}>הבנתי</button></div>}
           {perm === 'default' && (
             <button className="so-chat-perm" onClick={async () => { try { setPerm(await Notification.requestPermission()); } catch { setPerm('denied'); } }}>
-              לחצו כאן כדי לקבל הודעה גם כשהמערכת ממוזערת
+              לחצו כאן כדי לקבל הודעה גם כשעובדים בתוכנה אחרת
             </button>
           )}
           <div className="so-chat-l custom-scrollbar" ref={listRef} aria-live="polite">
@@ -9809,7 +9812,7 @@ setTimeout(function(){
           if (authErr) { setError(/invalid/i.test(authErr.message) ? 'שם משתמש או סיסמה שגויים' : 'שגיאה: ' + authErr.message); setLoading(false); return; }
           const { data, error: err } = await db.from('app_users').select('id,username,is_admin,active,permissions').eq('id', auth.user.id).maybeSingle();
           if (err || !data || !data.active) {
-            await db.auth.signOut();
+            await db.auth.signOut({ scope: 'local' });
             setError(err ? 'שגיאה: ' + err.message : 'המשתמש אינו פעיל');
             setLoading(false); return;
           }
@@ -10090,7 +10093,7 @@ setTimeout(function(){
             // פרטי המשתמש מהשרת בכל טעינה: משתמש שהושבת יוצא, הרשאות שעודכנו נכנסות לתוקף
             const me = await db.from('app_users').select('id,username,is_admin,active,permissions').eq('id', session.user.id).maybeSingle();
             if (me.error) throw me.error;
-            if (!me.data || !me.data.active) { await db.auth.signOut(); localStorage.removeItem('appUser'); initialLoadDoneRef.current = false; setAppUser(null); return; }
+            if (!me.data || !me.data.active) { await db.auth.signOut({ scope: 'local' }); localStorage.removeItem('appUser'); initialLoadDoneRef.current = false; setAppUser(null); return; }
             const fresh = { id: me.data.id, username: me.data.username, is_admin: me.data.is_admin, permissions: me.data.permissions };
             if (JSON.stringify(fresh) !== JSON.stringify(appUser)) { localStorage.setItem('appUser', JSON.stringify(fresh)); setAppUser(fresh); }
 
@@ -10249,8 +10252,19 @@ setTimeout(function(){
         return () => { db.removeChannel(channel); document.removeEventListener('visibilitychange', onVisible); };
       }, [appUser, dataReady]);
 
+      // החיבור לשרת נותק בלי שיצאנו מהמערכת: אומרים את זה בבירור (אחרת המסך נראה תקין אבל לא נשמר ולא מגיעות הודעות). המסך נשאר, כדי לא לאבד טופס פתוח
+      const [authLost, setAuthLost] = useState(false);
+      useEffect(() => {
+        const { data } = db.auth.onAuthStateChange((ev) => {
+          if (ev === 'SIGNED_OUT') setAuthLost(true);
+          else if (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED') setAuthLost(false);
+        });
+        return () => data.subscription.unsubscribe();
+      }, []);
+
+      // יציאה רק מהמחשב הזה (scope local). ברירת המחדל של הספרייה מנתקת את המשתמש בכל המחשבים
       const handleSignOut = () => {
-        db.auth.signOut();
+        db.auth.signOut({ scope: 'local' });
         localStorage.removeItem('appUser');
         setAppUser(null);
         dataLoadedRef.current = false;
@@ -10402,6 +10416,12 @@ setTimeout(function(){
           </main>
 
           {chat.ready && <ChatPanel chat={chat} />}
+          {authLost && appUser && (
+            <div className="so-authlost" role="alert">
+              <span>החיבור לשרת נותק. שינויים לא נשמרים והודעות לא מגיעות עד שנכנסים מחדש.</span>
+              <button onClick={handleSignOut}>כניסה מחדש</button>
+            </div>
+          )}
 
           {/* ניווט תחתון (נייד) */}
           <nav className={`so-bottomnav ${chat.ready ? 'has-chat' : ''}`} aria-label="ניווט תחתון">
