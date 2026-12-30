@@ -787,6 +787,15 @@
     const localToday = () => new Date().toLocaleDateString('sv-SE');
     // escape לטקסט שנכנס ל-HTML שנבנה ידנית (חלונות הדפסה)
     const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    // דוחות מצב מלאי: רוחב עמודה (px) לפי הטקסט הארוך ביותר שמופיע בה — צר ככל האפשר בלי לחתוך (Arial 13px מודגש, ריפוד 10px מכל צד)
+    const reportColW = (texts, min = 0) => {
+      const c = document.createElement('canvas').getContext('2d');
+      c.font = 'bold 13px Arial';
+      return Math.max(min, Math.ceil(Math.max(0, ...texts.map(t => c.measureText(String(t)).width))) + 24);
+    };
+    // עמודת "בפועל" — ריקה, למילוי ידני על הנייר
+    const FILL_CELL = 'background:#ffffff;border-left:1px solid #64748b;border-right:1px solid #64748b;';
+
     // ניקוי HTML לפני innerHTML (דפי PDF/מדבקות): DOMParser לא מריץ כלום; מסירים סקריפטים, on* ו-javascript:
     const safeHtml = (html) => {
       const doc = new DOMParser().parseFromString(String(html), 'text/html');
@@ -2535,25 +2544,25 @@ ${h}
         const valHeaders = extra ? ['סופר עוף', withLeroy ? 'לירוי' : 'גב״ש'] : ['יתרה'];
         const totals = valHeaders.map((_, i) => rows.reduce((s, r) => s + r.vals[i], 0));
         const info = `${pickedStockCats.length ? pickedStockCats.join(', ') + ' | ' : ''}${rows.length} מוצרים | הכמויות בקרטונים`;
-        return { rows, place, valHeaders, totals, info };
+        return { rows, place, valHeaders, totals, info, fill: !extra }; // fill: עמודת "בפועל" — רק כשיש עמודת יתרה אחת
       };
 
       const doExcelExport = (date) => {
-        const { rows, place, valHeaders, totals, info } = buildStockReport();
+        const { rows, place, valHeaders, totals, info, fill } = buildStockReport();
         if (!rows.length) { alert('אין מלאי בבחירה הזו'); return; }
-        const cs = 3 + valHeaders.length;
+        const cs = 3 + valHeaders.length + (fill ? 1 : 0);
         const td = 'padding:4px 8px;border:1px solid #cbd5e1;';
         let h = `<tr><td colspan="${cs}" style="font-size:14pt;font-weight:bold;padding:8px;">${escHtml(`מצב מלאי — ${place}`)}</td></tr>`;
         h += `<tr><td colspan="${cs}" style="font-size:10pt;color:#64748b;padding:4px 8px;">${escHtml(`נכון לתאריך ${date} | ${info}`)}</td></tr>`;
-        h += `<tr>${['כשרות', 'מק״ט', 'מוצר', ...valHeaders].map(x => `<th style="background:#1e293b;color:#fff;font-weight:bold;${td}">${escHtml(x)}</th>`).join('')}</tr>`;
+        h += `<tr>${['כשרות', 'מק״ט', 'מוצר', ...valHeaders, ...(fill ? ['בפועל'] : [])].map(x => `<th style="background:#1e293b;color:#fff;font-weight:bold;${td}">${escHtml(x)}</th>`).join('')}</tr>`;
         rows.forEach((r, i) => {
           h += `<tr style="background:${i % 2 ? '#f6f8fa' : '#ffffff'};">
             <td style="${td}font-weight:bold;color:${kStyle(r.kashrut).ink};">${escHtml(r.kashrut || '—')}</td>
             <td style="${td}text-align:center;">${escHtml(r.sku || '—')}</td>
             <td style="${td}font-weight:bold;">${escHtml(r.name)}${r.mark ? ` (${escHtml(r.mark)})` : ''}</td>
-            ${r.vals.map(v => `<td style="${td}text-align:center;font-weight:bold;">${v}</td>`).join('')}</tr>`;
+            ${r.vals.map(v => `<td style="${td}text-align:center;font-weight:bold;">${v}</td>`).join('')}${fill ? `<td style="${td}background:#ffffff;width:110px;"></td>` : ''}</tr>`;
         });
-        h += `<tr style="background:#e2e8f0;font-weight:bold;"><td colspan="3" style="${td}">סה״כ קרטונים</td>${totals.map(v => `<td style="${td}text-align:center;">${v}</td>`).join('')}</tr>`;
+        h += `<tr style="background:#e2e8f0;font-weight:bold;"><td colspan="3" style="${td}">סה״כ קרטונים</td>${totals.map(v => `<td style="${td}text-align:center;">${v}</td>`).join('')}${fill ? `<td style="${td}background:#ffffff;"></td>` : ''}</tr>`;
         const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
 <head><meta charset="UTF-8">
 <!--[if gte mso 9]><xml>
@@ -2579,13 +2588,15 @@ ${h}
 
       const doPdfExport = async (date) => {
         const { jsPDF } = window.jspdf;
-        const { rows, place, valHeaders, totals, info } = buildStockReport();
+        const { rows, place, valHeaders, totals, info, fill } = buildStockReport();
         if (!rows.length) { alert('אין מלאי בבחירה הזו'); return; }
         const PER_PAGE = 32;
         const pages = [];
         for (let i = 0; i < rows.length; i += PER_PAGE) pages.push(rows.slice(i, i + PER_PAGE));
         const cell = 'padding:0 10px;height:27px;line-height:27px;vertical-align:middle;white-space:nowrap;';
         const head = 'padding:0 10px;height:32px;line-height:32px;vertical-align:middle;';
+        const W = [reportColW(['כשרות', ...rows.map(r => r.kashrut || '—')]), reportColW(['מק״ט', ...rows.map(r => r.sku || '—')]),
+          reportColW(['מוצר', ...rows.map(r => r.name + (r.mark ? ` (${r.mark})` : ''))]), ...valHeaders.map(x => reportColW([x], 70)), ...(fill ? [130] : [])];
         const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
         const pageW = doc.internal.pageSize.getWidth();
         // אותו תיקון כמו בדוח גב"ש: Tailwind הופך img ל-block והטקסט נחתך — מבטלים רק בזמן יצירת הדוח
@@ -2602,22 +2613,25 @@ ${h}
                 <td style="${cell}${line}text-align:center;color:#475569;">${escHtml(r.sku || '—')}</td>
                 <td style="${cell}${line}font-weight:bold;">${escHtml(r.name)}${r.mark ? ` (${escHtml(r.mark)})` : ''}</td>
                 ${r.vals.map(v => `<td style="${cell}${line}text-align:center;font-weight:bold;font-size:15px;${v < 0 ? 'color:#b91c1c;' : ''}"><span dir="ltr">${v}</span></td>`).join('')}
+                ${fill ? `<td style="${cell}${line}${FILL_CELL}"></td>` : ''}
               </tr>`;
             }).join('');
             const foot = pi === pages.length - 1 ? `<tr style="background:#e2e8f0;">
                 <td colspan="3" style="${head}border-top:2px solid #1e293b;font-weight:bold;">סה״כ קרטונים</td>
                 ${totals.map(v => `<td style="${head}border-top:2px solid #1e293b;text-align:center;font-weight:bold;font-size:15px;"><span dir="ltr">${v}</span></td>`).join('')}
+                ${fill ? `<td style="${head}border-top:2px solid #1e293b;${FILL_CELL}border-bottom:1px solid #64748b;"></td>` : ''}
               </tr>` : '';
             const html = `<div style="font-family:Arial,sans-serif;direction:rtl;padding:26px 30px;width:760px;box-sizing:border-box;background:#fff;color:#1e293b;">
               <div style="font-size:21px;line-height:30px;font-weight:bold;">מצב מלאי — ${place}</div>
               <div style="font-size:12px;line-height:20px;color:#64748b;margin-bottom:10px;">נכון לתאריך ${date} | ${escHtml(info)}${pages.length > 1 ? ` | עמוד ${pi + 1} מתוך ${pages.length}` : ''}</div>
-              <table style="width:${450 + 80 * valHeaders.length}px;border-collapse:collapse;table-layout:fixed;font-size:13px;">
-                <colgroup><col style="width:110px"><col style="width:100px"><col style="width:240px">${valHeaders.map(() => '<col style="width:80px">').join('')}</colgroup>
+              <table style="width:${W.reduce((a, b) => a + b, 0)}px;border-collapse:collapse;table-layout:fixed;font-size:13px;">
+                <colgroup>${W.map(w => `<col style="width:${w}px">`).join('')}</colgroup>
                 <thead><tr style="background:#1e293b;color:#ffffff;">
                   <th style="${head}text-align:right;">כשרות</th>
                   <th style="${head}text-align:center;">מק״ט</th>
                   <th style="${head}text-align:right;">מוצר</th>
                   ${valHeaders.map(x => `<th style="${head}text-align:center;">${x}</th>`).join('')}
+                  ${fill ? `<th style="${head}text-align:center;">בפועל</th>` : ''}
                 </tr></thead>
                 <tbody>${body}${foot}</tbody>
               </table>
@@ -7769,6 +7783,8 @@ setTimeout(function(){
         for (let i = 0; i < items.length; i += PER_PAGE) pages.push(items.slice(i, i + PER_PAGE));
         const cell = 'padding:0 10px;height:27px;line-height:27px;vertical-align:middle;white-space:nowrap;';
         const head = 'padding:0 10px;height:32px;line-height:32px;vertical-align:middle;';
+        const W = [reportColW(['כשרות', ...items.map(it => it.kashrut || '—')]), reportColW(['מק״ט', ...items.map(it => it.sku || '—')]),
+          reportColW(['מוצר', ...items.map(it => it.name + (it.dateType ? ` (${it.dateType})` : ''))]), 70, 130]; // האחרונה: בפועל
         const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
         const pageW = doc.internal.pageSize.getWidth();
         // Tailwind הופך img ל-block, ואז html2canvas מצייר את הטקסט נמוך מדי וחותך אותו — מבטלים רק בזמן יצירת הדוח
@@ -7786,22 +7802,25 @@ setTimeout(function(){
                 <td style="${cell}${line}text-align:center;color:#475569;">${escHtml(it.sku || '—')}</td>
                 <td style="${cell}${line}font-weight:bold;">${escHtml(it.name)}${it.dateType ? ` (${escHtml(it.dateType)})` : ''}</td>
                 <td style="${cell}${line}text-align:center;font-weight:bold;font-size:15px;${b < 0 ? 'color:#b91c1c;' : ''}"><span dir="ltr">${b}</span></td>
+                <td style="${cell}${line}${FILL_CELL}"></td>
               </tr>`;
             }).join('');
             const foot = pi === pages.length - 1 ? `<tr style="background:#e2e8f0;">
                 <td colspan="3" style="${head}border-top:2px solid #1e293b;font-weight:bold;">סה״כ קרטונים</td>
                 <td style="${head}border-top:2px solid #1e293b;text-align:center;font-weight:bold;font-size:15px;"><span dir="ltr">${total}</span></td>
+                <td style="${head}border-top:2px solid #1e293b;${FILL_CELL}border-bottom:1px solid #64748b;"></td>
               </tr>` : '';
             const html = `<div style="font-family:Arial,sans-serif;direction:rtl;padding:26px 30px;width:760px;box-sizing:border-box;background:#fff;color:#1e293b;">
               <div style="font-size:21px;line-height:30px;font-weight:bold;">מצב מלאי — קירור גב״ש</div>
               <div style="font-size:12px;line-height:20px;color:#64748b;margin-bottom:10px;">נכון לתאריך ${date} | ${items.length} מוצרים | הכמויות בקרטונים${pages.length > 1 ? ` | עמוד ${pi + 1} מתוך ${pages.length}` : ''}</div>
-              <table style="width:530px;border-collapse:collapse;table-layout:fixed;font-size:13px;">
-                <colgroup><col style="width:110px"><col style="width:100px"><col style="width:240px"><col style="width:80px"></colgroup>
+              <table style="width:${W.reduce((a, b) => a + b, 0)}px;border-collapse:collapse;table-layout:fixed;font-size:13px;">
+                <colgroup>${W.map(w => `<col style="width:${w}px">`).join('')}</colgroup>
                 <thead><tr style="background:#1e293b;color:#ffffff;">
                   <th style="${head}text-align:right;">כשרות</th>
                   <th style="${head}text-align:center;">מק״ט</th>
                   <th style="${head}text-align:right;">מוצר</th>
                   <th style="${head}text-align:center;">יתרה</th>
+                  <th style="${head}text-align:center;">בפועל</th>
                 </tr></thead>
                 <tbody>${rows}${foot}</tbody>
               </table>
