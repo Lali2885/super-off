@@ -2611,8 +2611,8 @@ ${h}
             const html = `<div style="font-family:Arial,sans-serif;direction:rtl;padding:26px 30px;width:760px;box-sizing:border-box;background:#fff;color:#1e293b;">
               <div style="font-size:21px;line-height:30px;font-weight:bold;">מצב מלאי — ${place}</div>
               <div style="font-size:12px;line-height:20px;color:#64748b;margin-bottom:10px;">נכון לתאריך ${date} | ${escHtml(info)}${pages.length > 1 ? ` | עמוד ${pi + 1} מתוך ${pages.length}` : ''}</div>
-              <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;">
-                <colgroup><col style="width:110px"><col style="width:120px"><col>${valHeaders.map(() => '<col style="width:100px">').join('')}</colgroup>
+              <table style="width:${450 + 80 * valHeaders.length}px;border-collapse:collapse;table-layout:fixed;font-size:13px;">
+                <colgroup><col style="width:110px"><col style="width:100px"><col style="width:240px">${valHeaders.map(() => '<col style="width:80px">').join('')}</colgroup>
                 <thead><tr style="background:#1e293b;color:#ffffff;">
                   <th style="${head}text-align:right;">כשרות</th>
                   <th style="${head}text-align:center;">מק״ט</th>
