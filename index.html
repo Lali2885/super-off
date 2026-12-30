@@ -2193,7 +2193,7 @@
       const [resetCategory, setResetCategory] = useState('all');
       const [exportMode, setExportMode] = useState('current');
       const [lowIncludeOut, setLowIncludeOut] = useState(false);
-      const [lowCats, setLowCats] = useState({}); // סינון מחלקות בדוח מלאי נמוך (בלי בחירה — הכול)
+      const [lowCats, setLowCats] = useState({}); // סינון מחלקות בדוחות המלאי והמלאי הנמוך (בלי בחירה — הכול)
       const [countSheetCats, setCountSheetCats] = useState(() => {
         const obj = {};
         [...PRODUCT_CATEGORIES, 'מ.ל./מ.ל.ה'].forEach(c => { obj[c] = false; });
@@ -2364,6 +2364,10 @@
       const lowCatOptions = [...new Set((frozenProductsList || []).filter(p => p.storageTypes?.includes('frozen')).map(lowCatOf).filter(Boolean))]
         .sort((a, b) => { const ia = PRODUCT_CATEGORIES.indexOf(a), ib = PRODUCT_CATEGORIES.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
       const pickedLowCats = lowCatOptions.filter(c => lowCats[c]);
+      // בדוח המלאי הרגיל אפשר לבחור גם מ.ל./מ.ל.ה כמחלקה
+      const STICKER_CAT = 'מ.ל./מ.ל.ה';
+      const stockCatOptions = [...lowCatOptions, STICKER_CAT];
+      const pickedStockCats = stockCatOptions.filter(c => lowCats[c]);
       const buildLowStockList = () => {
         const LOW_DEFAULT = 3;
         const lowAtOf = (p) => { const n = Number(p.lowAt); return p.lowAt !== '' && p.lowAt != null && n >= 0 ? n : LOW_DEFAULT; };
@@ -2495,116 +2499,74 @@ ${h}
         setExportModal(false);
       };
 
-      const doExcelExport = (date) => {
+      // דוח מלאי (סופר עוף / + לירוי / + גב"ש) — באותה צורה של דוח קירור גב"ש: כשרות, מק"ט, מוצר, יתרה בקרטונים. רק מוצרים עם יתרה
+      const buildStockReport = () => {
         const withLeroy = exportMode === 'withStorage';
         const withGavash = exportMode === 'withGavash';
-        const withStorage = withLeroy || withGavash;
+        const extra = withLeroy ? bsBalance : withGavash ? gvBalance : null;
         const selectedNames = new Set(selectedKashrut.map(k => k.name));
-        const numCols = withStorage ? 4 : 3;
-        const colHeaders = withLeroy
-          ? ['מוצר', 'מקט', 'קרטונים', 'קירור לירוי']
-          : withGavash
-          ? ['מוצר', 'מקט', 'קרטונים', 'קירור גב"ש']
-          : ['מוצר', 'מקט', 'קרטונים'];
-
-        const grouped = {};
-        frozenProductsList.filter(p => p.storageTypes?.includes('frozen') && selectedNames.has(p.kashrut) && ((frozenStock[`${p.name}|${p.kashrut}`] || 0) > 0 || (bsBalance[`${p.name}|${p.kashrut}`] || 0) > 0 || (gvBalance[`${p.name}|${p.kashrut}`] || 0) > 0)).forEach(p => {
-          const cat = p.category || getProductCategory(p.name);
-          if (!grouped[cat]) grouped[cat] = [];
-          grouped[cat].push(p);
-        });
-        // Always include fish (kashrut === 'כללי') that have stock
-        frozenProductsList.filter(p => p.storageTypes?.includes('frozen') && p.kashrut === 'כללי' && ((frozenStock[`${p.name}|כללי`] || 0) > 0 || (bsBalance[`${p.name}|כללי`] || 0) > 0 || (gvBalance[`${p.name}|כללי`] || 0) > 0)).forEach(p => {
-          if (!grouped['דגים']) grouped['דגים'] = [];
-          grouped['דגים'].push(p);
-        });
-        const cats = getCats(grouped);
-
-        const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-        const cs = numCols;
-
-        let htmlRows = '';
-        htmlRows += `<tr><td colspan="${cs}" style="font-size:14pt;font-weight:bold;background:#1e293b;color:#fff;padding:8px;">${esc(`דוח מלאי סופר עוף — נכון לתאריך ${date}`)}</td></tr>`;
-        htmlRows += `<tr><td colspan="${cs}" style="font-size:10pt;color:#64748b;padding:4px 8px;">${esc(`${withLeroy ? 'קירור לירוי' : withGavash ? 'קירור גב"ש' : 'קירור סופר עוף'} | ${selectedKashrut.map(k => k.name).join(', ')}`)}</td></tr>`;
-        htmlRows += `<tr><td colspan="${cs}">&nbsp;</td></tr>`;
-
-        const sortBySku = (a, b) => {
-          const sa = a.sku || '', sb = b.sku || '';
-          if (!sa && !sb) return 0;
-          if (!sa) return 1;
-          if (!sb) return -1;
-          return sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' });
+        const kOrder = (r) => { const i = kashrutList.findIndex(k => k.name === r.kashrut); return i === -1 ? 999 : i; };
+        const rows = [];
+        const add = (row, key, main) => {
+          const vals = extra ? [main, Number(extra[key]) || 0] : [main];
+          if (vals.some(v => v !== 0)) rows.push({ ...row, vals });
         };
-
-        cats.forEach(cat => {
-          const products = [...grouped[cat]].sort(sortBySku);
-          const emoji = CAT_EMOJI[cat] || '';
-
-          htmlRows += `<tr><td colspan="${cs}" style="font-size:13pt;font-weight:bold;background:#334155;color:#fff;padding:6px 8px;">${esc(`${emoji} ${cat}`)}</td></tr>`;
-          htmlRows += `<tr>${colHeaders.map(h => `<th style="background:#475569;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;border:1px solid #334155;">${esc(h)}</th>`).join('')}</tr>`;
-
-          products.forEach((p, i) => {
-            const key = `${p.name}|${p.kashrut}`;
-            const t = frozenStock[key] || 0;
-            const c = Math.floor(t / TRAYS_PER_CARTON);
-            const cells = [p.name, p.sku || '', c];
-            if (withLeroy) cells.push(bsBalance[key] || 0);
-            else if (withGavash) cells.push(gvBalance[key] || 0);
-            const bg = i % 2 === 0 ? '#ffffff' : '#f8fafc';
-            htmlRows += `<tr style="background:${bg};">${cells.map((v, ci) =>
-              `<td style="padding:4px 8px;border:1px solid #e2e8f0;${ci > 1 ? 'text-align:center;' : ''}">${esc(v)}</td>`
-            ).join('')}</tr>`;
-          });
-
-          const totalT = products.reduce((s, p) => s + (frozenStock[`${p.name}|${p.kashrut}`] || 0), 0);
-          const totalC = products.reduce((s, p) => s + Math.floor((frozenStock[`${p.name}|${p.kashrut}`] || 0) / TRAYS_PER_CARTON), 0);
-          const totCells = ['סה"כ', '', totalC];
-          if (withLeroy) totCells.push(products.reduce((s, p) => { const key = `${p.name}|${p.kashrut}`; return s + (bsBalance[key]||0); }, 0));
-          else if (withGavash) totCells.push(products.reduce((s, p) => { const key = `${p.name}|${p.kashrut}`; return s + (gvBalance[key]||0); }, 0));
-          htmlRows += `<tr style="background:#f1f5f9;font-weight:bold;">${totCells.map((v, ci) =>
-            `<td style="padding:5px 8px;border-top:2px solid #94a3b8;border:1px solid #cbd5e1;${ci > 1 ? 'text-align:center;' : ''}">${esc(v)}</td>`
-          ).join('')}</tr>`;
-
-          htmlRows += `<tr><td colspan="${cs}">&nbsp;</td></tr>`;
+        const seen = new Set();
+        (frozenProductsList || []).filter(p => p.storageTypes?.includes('frozen')).forEach(p => {
+          const kn = p.kashrut || '';
+          // דגים (כשרות "כללי") נכללים תמיד, אלא אם נבחרו מחלקות בלי דגים
+          if (!selectedNames.has(kn) && kn !== 'כללי') return;
+          if (pickedStockCats.length && !pickedStockCats.includes(lowCatOf(p))) return;
+          const key = `${p.name}|${kn}`;
+          if (seen.has(key)) return; seen.add(key);
+          add({ kashrut: kn, sku: String(p.sku || ''), name: p.name, mark: '' }, key, Math.floor((Number(frozenStock[key]) || 0) / TRAYS_PER_CARTON));
         });
-
-        // מ.ל./מ.ל.ה section
-        const stickerExcelRows = Object.keys(frozenStock)
-          .filter(k => k.startsWith('STICKER|'))
-          .map(k => { const [, name, kashrut, mark] = k.split('|'); return { name, kashrut, mark, key: k }; })
-          .filter(s => selectedNames.has(s.kashrut));
-        if (stickerExcelRows.length) {
-          htmlRows += `<tr><td colspan="${cs}" style="font-size:13pt;font-weight:bold;background:#4338ca;color:#fff;padding:6px 8px;">${esc('🏷️ מ.ל./מ.ל.ה')}</td></tr>`;
-          const stickerColH = withLeroy ? ['מוצר', 'סימון', 'קרטונים', 'קירור לירוי'] : withGavash ? ['מוצר', 'סימון', 'קרטונים', 'קירור גב"ש'] : ['מוצר', 'סימון', 'קרטונים'];
-          htmlRows += `<tr>${stickerColH.map(h => `<th style="background:#4f46e5;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;border:1px solid #3730a3;">${esc(h)}</th>`).join('')}</tr>`;
-          stickerExcelRows.forEach((s, i) => {
-            const cartons = frozenStock[s.key] || 0;
-            const cells = [s.name, s.mark, cartons];
-            if (withLeroy) cells.push(bsBalance[s.key] || 0);
-            else if (withGavash) cells.push(gvBalance[s.key] || 0);
-            const bg = i % 2 === 0 ? '#ffffff' : '#f5f3ff';
-            htmlRows += `<tr style="background:${bg};">${cells.map((v, ci) =>
-              `<td style="padding:4px 8px;border:1px solid #e2e8f0;${ci > 1 ? 'text-align:center;' : ''}">${esc(v)}</td>`
-            ).join('')}</tr>`;
+        if (!pickedStockCats.length || pickedStockCats.includes(STICKER_CAT)) {
+          [...new Set([...Object.keys(frozenStock), ...Object.keys(extra || {})])].filter(k => k.startsWith('STICKER|')).forEach(key => {
+            const [, name, kn, mark] = key.split('|');
+            if (!selectedNames.has(kn)) return;
+            const prod = (frozenProductsList || []).find(p => p.name === name && (p.kashrut || '') === kn);
+            add({ kashrut: kn, sku: String(prod?.sku || ''), name, mark: mark || '' }, key, Number(frozenStock[key]) || 0); // מ.ל נשמר בקרטונים
           });
-          htmlRows += `<tr><td colspan="${cs}">&nbsp;</td></tr>`;
         }
+        const bySku = (a, b) => { if (!a.sku && !b.sku) return 0; if (!a.sku) return 1; if (!b.sku) return -1; return a.sku.localeCompare(b.sku, undefined, { numeric: true, sensitivity: 'base' }); };
+        rows.sort((a, b) => kOrder(a) - kOrder(b) || a.kashrut.localeCompare(b.kashrut, 'he') || bySku(a, b) || a.name.localeCompare(b.name, 'he') || a.mark.localeCompare(b.mark, 'he'));
+        const place = 'קירור סופר עוף' + (withLeroy ? ' + קירור לירוי' : withGavash ? ' + קירור גב״ש' : '');
+        const valHeaders = extra ? ['סופר עוף', withLeroy ? 'לירוי' : 'גב״ש'] : ['יתרה'];
+        const totals = valHeaders.map((_, i) => rows.reduce((s, r) => s + r.vals[i], 0));
+        const info = `${pickedStockCats.length ? pickedStockCats.join(', ') + ' | ' : ''}${rows.length} מוצרים | הכמויות בקרטונים`;
+        return { rows, place, valHeaders, totals, info };
+      };
 
-        const sheetName = withLeroy ? 'מלאי קירור לירוי' : withGavash ? 'מלאי קירור גבש' : 'קירור סופר עוף';
+      const doExcelExport = (date) => {
+        const { rows, place, valHeaders, totals, info } = buildStockReport();
+        if (!rows.length) { alert('אין מלאי בבחירה הזו'); return; }
+        const cs = 3 + valHeaders.length;
+        const td = 'padding:4px 8px;border:1px solid #cbd5e1;';
+        let h = `<tr><td colspan="${cs}" style="font-size:14pt;font-weight:bold;padding:8px;">${escHtml(`מצב מלאי — ${place}`)}</td></tr>`;
+        h += `<tr><td colspan="${cs}" style="font-size:10pt;color:#64748b;padding:4px 8px;">${escHtml(`נכון לתאריך ${date} | ${info}`)}</td></tr>`;
+        h += `<tr>${['כשרות', 'מק״ט', 'מוצר', ...valHeaders].map(x => `<th style="background:#1e293b;color:#fff;font-weight:bold;${td}">${escHtml(x)}</th>`).join('')}</tr>`;
+        rows.forEach((r, i) => {
+          h += `<tr style="background:${i % 2 ? '#f6f8fa' : '#ffffff'};">
+            <td style="${td}font-weight:bold;color:${kStyle(r.kashrut).ink};">${escHtml(r.kashrut || '—')}</td>
+            <td style="${td}text-align:center;">${escHtml(r.sku || '—')}</td>
+            <td style="${td}font-weight:bold;">${escHtml(r.name)}${r.mark ? ` (${escHtml(r.mark)})` : ''}</td>
+            ${r.vals.map(v => `<td style="${td}text-align:center;font-weight:bold;">${v}</td>`).join('')}</tr>`;
+        });
+        h += `<tr style="background:#e2e8f0;font-weight:bold;"><td colspan="3" style="${td}">סה״כ קרטונים</td>${totals.map(v => `<td style="${td}text-align:center;">${v}</td>`).join('')}</tr>`;
         const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
 <head><meta charset="UTF-8">
 <!--[if gte mso 9]><xml>
 <x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
-<x:Name>${esc(sheetName)}</x:Name>
+<x:Name>מצב מלאי</x:Name>
 <x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions>
 </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook>
 </xml><![endif]-->
 </head>
 <body><table dir="rtl" style="border-collapse:collapse;font-family:Arial,sans-serif;direction:rtl;">
-${htmlRows}
+${h}
 </table></body></html>`;
-
-        const blob = new Blob(['﻿' + html], { type: 'application/vnd.ms-excel' });
+        const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -2617,145 +2579,60 @@ ${htmlRows}
 
       const doPdfExport = async (date) => {
         const { jsPDF } = window.jspdf;
-        const withLeroy = exportMode === 'withStorage';
-        const withGavash = exportMode === 'withGavash';
-        const withStorage = withLeroy || withGavash;
-        const selectedNames = new Set(selectedKashrut.map(k => k.name));
-        const colHeaders = withLeroy ? ['מגשים', 'קרטונים', 'קירור לירוי'] : withGavash ? ['מגשים', 'קרטונים', 'קירור גב"ש'] : ['מגשים', 'קרטונים'];
-
-        const grouped = {};
-        frozenProductsList.filter(p => p.storageTypes?.includes('frozen') && selectedNames.has(p.kashrut) && ((frozenStock[`${p.name}|${p.kashrut}`] || 0) > 0 || (bsBalance[`${p.name}|${p.kashrut}`] || 0) > 0 || (gvBalance[`${p.name}|${p.kashrut}`] || 0) > 0)).forEach(p => {
-          const cat = p.category || getProductCategory(p.name);
-          if (!grouped[cat]) grouped[cat] = [];
-          grouped[cat].push(p);
-        });
-        // Always include fish (kashrut === 'כללי') that have stock
-        frozenProductsList.filter(p => p.storageTypes?.includes('frozen') && p.kashrut === 'כללי' && ((frozenStock[`${p.name}|כללי`] || 0) > 0 || (bsBalance[`${p.name}|כללי`] || 0) > 0 || (gvBalance[`${p.name}|כללי`] || 0) > 0)).forEach(p => {
-          if (!grouped['דגים']) grouped['דגים'] = [];
-          grouped['דגים'].push(p);
-        });
-        const cats = getCats(grouped);
-
+        const { rows, place, valHeaders, totals, info } = buildStockReport();
+        if (!rows.length) { alert('אין מלאי בבחירה הזו'); return; }
+        const PER_PAGE = 32;
+        const pages = [];
+        for (let i = 0; i < rows.length; i += PER_PAGE) pages.push(rows.slice(i, i + PER_PAGE));
+        const cell = 'padding:0 10px;height:27px;line-height:27px;vertical-align:middle;white-space:nowrap;';
+        const head = 'padding:0 10px;height:32px;line-height:32px;vertical-align:middle;';
         const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
-        let first = true;
-
-        const sortBySku = (a, b) => {
-          const sa = a.sku || '', sb = b.sku || '';
-          if (!sa && !sb) return 0;
-          if (!sa) return 1;
-          if (!sb) return -1;
-          return sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' });
-        };
-
-        for (const cat of cats) {
-          const products = [...grouped[cat]].sort(sortBySku);
-          const emoji = CAT_EMOJI[cat] || '';
-          const rows = products.map((p, i) => {
-            const key = `${p.name}|${p.kashrut}`;
-            const t = frozenStock[key] || 0;
-            const c = Math.floor(t / TRAYS_PER_CARTON);
-            const cells = withLeroy
-              ? `<td style="padding:6px 10px;text-align:center;">${t}</td><td style="padding:6px 10px;text-align:center;font-weight:bold;">${c}</td><td style="padding:6px 10px;text-align:center;font-weight:bold;color:#4338ca;">${bsBalance[key] || 0}</td>`
-              : withGavash
-              ? `<td style="padding:6px 10px;text-align:center;">${t}</td><td style="padding:6px 10px;text-align:center;font-weight:bold;">${c}</td><td style="padding:6px 10px;text-align:center;font-weight:bold;color:#0f766e;">${gvBalance[key] || 0}</td>`
-              : `<td style="padding:6px 10px;text-align:center;">${t}</td><td style="padding:6px 10px;text-align:center;font-weight:bold;">${c}</td>`;
-            return `<tr style="background:${i%2===0?'#ffffff':'#f8fafc'};border-bottom:1px solid #e5e7eb;">
-              <td style="padding:6px 10px;font-weight:bold;">${p.name}</td>
-              <td style="padding:6px 10px;text-align:center;color:#64748b;font-size:11px;">${p.sku || ''}</td>
-              ${cells}
-            </tr>`;
-          }).join('');
-
-          const html = `
-            <div style="font-family:Arial,sans-serif;direction:rtl;padding:28px;width:560px;">
-              <div style="margin-bottom:16px;padding-bottom:10px;border-bottom:3px solid #1e293b;">
-                <div style="font-size:13px;color:#64748b;font-weight:normal;margin-bottom:4px;">דוח מלאי — נכון לתאריך ${date}</div>
-                <div style="font-size:22px;font-weight:bold;">${emoji} ${cat}</div>
-                <div style="font-size:12px;color:#64748b;margin-top:4px;">${withLeroy ? 'קירור לירוי' : withGavash ? 'קירור גב"ש' : 'קירור סופר עוף'} | ${selectedKashrut.map(k=>k.name).join(', ')}</div>
-              </div>
-              <table style="width:100%;border-collapse:collapse;font-size:13px;">
-                <thead>
-                  <tr style="background:#1e293b;color:#ffffff;">
-                    <th style="padding:7px 10px;text-align:right;">מוצר</th>
-                    <th style="padding:7px 10px;text-align:center;">מקט</th>
-                    ${colHeaders.map(h=>`<th style="padding:7px 10px;text-align:center;">${h}</th>`).join('')}
-                  </tr>
-                </thead>
-                <tbody>${rows}</tbody>
-                <tfoot>
-                  <tr style="background:#f1f5f9;font-weight:bold;border-top:2px solid #cbd5e1;">
-                    <td style="padding:6px 10px;" colspan="2">סה"כ</td>
-                    <td style="padding:6px 10px;text-align:center;">${products.reduce((s,p)=>s+(frozenStock[`${p.name}|${p.kashrut}`]||0),0)}</td>
-                    <td style="padding:6px 10px;text-align:center;">${products.reduce((s,p)=>s+Math.floor((frozenStock[`${p.name}|${p.kashrut}`]||0)/TRAYS_PER_CARTON),0)}</td>
-                    ${withLeroy?`<td style="padding:6px 10px;text-align:center;color:#4338ca;">${products.reduce((s,p)=>{const key=`${p.name}|${p.kashrut}`;return s+(bsBalance[key]||0);},0)}</td>`:''}
-                    ${withGavash?`<td style="padding:6px 10px;text-align:center;color:#0f766e;">${products.reduce((s,p)=>{const key=`${p.name}|${p.kashrut}`;return s+(gvBalance[key]||0);},0)}</td>`:''}
-                  </tr>
-                </tfoot>
+        const pageW = doc.internal.pageSize.getWidth();
+        // אותו תיקון כמו בדוח גב"ש: Tailwind הופך img ל-block והטקסט נחתך — מבטלים רק בזמן יצירת הדוח
+        const fix = document.createElement('style');
+        fix.textContent = 'img{display:inline-block !important}';
+        document.head.appendChild(fix);
+        try {
+          for (let pi = 0; pi < pages.length; pi++) {
+            const body = pages[pi].map((r, i) => {
+              const newK = i > 0 && pages[pi][i - 1].kashrut !== r.kashrut;
+              const line = newK ? 'border-top:2px solid #1e293b;' : 'border-top:1px solid #dbe1e8;';
+              return `<tr style="background:${i % 2 ? '#f6f8fa' : '#ffffff'};">
+                <td style="${cell}${line}font-weight:bold;color:${kStyle(r.kashrut).ink};">${escHtml(r.kashrut || '—')}</td>
+                <td style="${cell}${line}text-align:center;color:#475569;">${escHtml(r.sku || '—')}</td>
+                <td style="${cell}${line}font-weight:bold;">${escHtml(r.name)}${r.mark ? ` (${escHtml(r.mark)})` : ''}</td>
+                ${r.vals.map(v => `<td style="${cell}${line}text-align:center;font-weight:bold;font-size:15px;${v < 0 ? 'color:#b91c1c;' : ''}"><span dir="ltr">${v}</span></td>`).join('')}
+              </tr>`;
+            }).join('');
+            const foot = pi === pages.length - 1 ? `<tr style="background:#e2e8f0;">
+                <td colspan="3" style="${head}border-top:2px solid #1e293b;font-weight:bold;">סה״כ קרטונים</td>
+                ${totals.map(v => `<td style="${head}border-top:2px solid #1e293b;text-align:center;font-weight:bold;font-size:15px;"><span dir="ltr">${v}</span></td>`).join('')}
+              </tr>` : '';
+            const html = `<div style="font-family:Arial,sans-serif;direction:rtl;padding:26px 30px;width:760px;box-sizing:border-box;background:#fff;color:#1e293b;">
+              <div style="font-size:21px;line-height:30px;font-weight:bold;">מצב מלאי — ${place}</div>
+              <div style="font-size:12px;line-height:20px;color:#64748b;margin-bottom:10px;">נכון לתאריך ${date} | ${escHtml(info)}${pages.length > 1 ? ` | עמוד ${pi + 1} מתוך ${pages.length}` : ''}</div>
+              <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;">
+                <colgroup><col style="width:110px"><col style="width:120px"><col>${valHeaders.map(() => '<col style="width:100px">').join('')}</colgroup>
+                <thead><tr style="background:#1e293b;color:#ffffff;">
+                  <th style="${head}text-align:right;">כשרות</th>
+                  <th style="${head}text-align:center;">מק״ט</th>
+                  <th style="${head}text-align:right;">מוצר</th>
+                  ${valHeaders.map(x => `<th style="${head}text-align:center;">${x}</th>`).join('')}
+                </tr></thead>
+                <tbody>${body}${foot}</tbody>
               </table>
             </div>`;
-
-          const container = document.createElement('div');
-          container.style.cssText = 'position:fixed;top:-9999px;right:-9999px;';
-          container.innerHTML = safeHtml(html);
-          document.body.appendChild(container);
-          const canvas = await window.html2canvas(container, { scale: 2, useCORS: true });
-          document.body.removeChild(container);
-
-          if (!first) doc.addPage();
-          first = false;
-          const imgData = canvas.toDataURL('image/png');
-          const pageW = doc.internal.pageSize.getWidth();
-          const imgH = (canvas.height * pageW) / canvas.width;
-          doc.addImage(imgData, 'PNG', 0, 0, pageW, imgH);
-        }
-
-        // מ.ל./מ.ל.ה section
-        const stickerPdfRows = Object.keys(frozenStock)
-          .filter(k => k.startsWith('STICKER|'))
-          .map(k => { const [, name, kashrut, mark] = k.split('|'); return { name, kashrut, mark, key: k }; })
-          .filter(s => selectedNames.has(s.kashrut));
-        if (stickerPdfRows.length) {
-          const stickerRowsHtml = stickerPdfRows.map((s, i) => {
-            const cartons = frozenStock[s.key] || 0;
-            const cells = withLeroy
-              ? `<td style="padding:6px 10px;text-align:center;">${cartons}</td><td style="padding:6px 10px;text-align:center;font-weight:bold;color:#4338ca;">${bsBalance[s.key] || 0}</td>`
-              : withGavash
-              ? `<td style="padding:6px 10px;text-align:center;">${cartons}</td><td style="padding:6px 10px;text-align:center;font-weight:bold;color:#0f766e;">${gvBalance[s.key] || 0}</td>`
-              : `<td style="padding:6px 10px;text-align:center;font-weight:bold;">${cartons}</td>`;
-            return `<tr style="background:${i%2===0?'#ffffff':'#f5f3ff'};border-bottom:1px solid #e5e7eb;">
-              <td style="padding:6px 10px;font-weight:bold;">${s.name}</td>
-              <td style="padding:6px 10px;text-align:center;color:#4f46e5;font-weight:bold;">${s.mark}</td>
-              ${cells}
-            </tr>`;
-          }).join('');
-          const stickerColH = withLeroy ? ['קרטונים', 'קירור לירוי'] : withGavash ? ['קרטונים', 'קירור גב"ש'] : ['קרטונים'];
-          const stickerHtml = `<div style="font-family:Arial,sans-serif;direction:rtl;padding:28px;width:560px;">
-            <div style="margin-bottom:16px;padding-bottom:10px;border-bottom:3px solid #4338ca;">
-              <div style="font-size:13px;color:#64748b;margin-bottom:4px;">דוח מלאי — נכון לתאריך ${date}</div>
-              <div style="font-size:22px;font-weight:bold;">🏷️ מ.ל./מ.ל.ה</div>
-              <div style="font-size:12px;color:#64748b;margin-top:4px;">${withLeroy ? 'קירור לירוי' : withGavash ? 'קירור גב"ש' : 'קירור סופר עוף'} | ${selectedKashrut.map(k=>k.name).join(', ')}</div>
-            </div>
-            <table style="width:100%;border-collapse:collapse;font-size:13px;">
-              <thead><tr style="background:#4338ca;color:#ffffff;">
-                <th style="padding:7px 10px;text-align:right;">מוצר</th>
-                <th style="padding:7px 10px;text-align:center;">סימון</th>
-                ${stickerColH.map(h=>`<th style="padding:7px 10px;text-align:center;">${h}</th>`).join('')}
-              </tr></thead>
-              <tbody>${stickerRowsHtml}</tbody>
-            </table>
-          </div>`;
-          const stickerEl = document.createElement('div');
-          stickerEl.style.cssText = 'position:fixed;top:-9999px;right:-9999px;';
-          stickerEl.innerHTML = safeHtml(stickerHtml);
-          document.body.appendChild(stickerEl);
-          const stickerCanvas = await window.html2canvas(stickerEl, { scale: 2, useCORS: true });
-          document.body.removeChild(stickerEl);
-          doc.addPage();
-          const stickerImg = stickerCanvas.toDataURL('image/png');
-          const pw = doc.internal.pageSize.getWidth();
-          doc.addImage(stickerImg, 'PNG', 0, 0, pw, (stickerCanvas.height * pw) / stickerCanvas.width);
-        }
-
+            const container = document.createElement('div');
+            container.style.cssText = 'position:fixed;top:-9999px;right:-9999px;';
+            container.innerHTML = safeHtml(html);
+            document.body.appendChild(container);
+            let canvas;
+            try { canvas = await window.html2canvas(container, { scale: 2, useCORS: true }); }
+            finally { document.body.removeChild(container); }
+            if (pi > 0) doc.addPage();
+            doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, pageW, (canvas.height * pageW) / canvas.width, undefined, 'FAST');
+          }
+        } finally { document.head.removeChild(fix); }
         doc.save(`מלאי-סופר-עוף-${date}.pdf`);
       };
 
@@ -2947,7 +2824,7 @@ ${htmlRows}
               </button>
             )}
             {showExport && (
-              <button className="so-btn" onClick={() => { setExportKashrut(() => { const obj = {}; kashrutList.forEach(k => { obj[k.name] = false; }); return obj; }); setCountSheetCats(p => Object.fromEntries(Object.keys(p).map(c => [c, false]))); setExportModal(true); }}>
+              <button className="so-btn" onClick={() => { setExportKashrut(() => { const obj = {}; kashrutList.forEach(k => { obj[k.name] = false; }); return obj; }); setCountSheetCats(p => Object.fromEntries(Object.keys(p).map(c => [c, false]))); setLowCats({}); setExportModal(true); }}>
                 <LineIcon name="download" />ייצוא
               </button>
             )}
@@ -3012,7 +2889,7 @@ ${htmlRows}
           {/* מודאל ייצוא */}
           {exportModal && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-              <div className="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md animate-in zoom-in-95 duration-200">
+              <div className="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200">
                 <div className="p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
                   <h3 className="font-bold text-lg text-gray-900 flex items-center gap-2">⬇️ ייצוא מלאי</h3>
                   <button onClick={() => setExportModal(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-200"><Icons.X className="w-5 h-5" /></button>
@@ -3058,12 +2935,12 @@ ${htmlRows}
                   </div>
                   )}
 
-                  {/* מחלקות — בדוח מלאי נמוך */}
-                  {exportMode === 'lowStock' && (
+                  {/* מחלקות — בכל הדוחות חוץ מספירת מלאי (שם יש קטגוריות משלה) */}
+                  {exportMode !== 'countSheet' && (
                   <div>
                     <div className="text-xs font-extrabold text-gray-500 uppercase mb-2">מחלקות (בלי בחירה — הכול)</div>
                     <div className="flex flex-wrap gap-2">
-                      {lowCatOptions.map(c => (
+                      {(exportMode === 'lowStock' ? lowCatOptions : stockCatOptions).map(c => (
                         <label key={c} className="cursor-pointer">
                           <input type="checkbox" className="hidden" checked={!!lowCats[c]}
                             onChange={e => setLowCats(p => ({ ...p, [c]: e.target.checked }))} />
