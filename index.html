@@ -200,6 +200,8 @@
     .so-chat { width: 24rem; flex-shrink: 0; height: 100vh; display: flex; flex-direction: column; background: #fff; border-inline-start: 1px solid var(--line); }
     .so-chat-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .9rem 1rem; border-bottom: 1px solid var(--line); font-size: 1.35rem; }
     .so-chat-h b { font-weight: 900; }
+    .so-chat-test { border: 1px solid #8A8580; border-radius: .6rem; background: #fff; color: #1f1d1b; font-size: .9rem; font-weight: 700; padding: .35rem .6rem; white-space: nowrap; }
+    .so-chat-h .so-chat-test { margin-inline-start: auto; }
     .so-chat-perm { border: 0; border-bottom: 1px solid #FCD34D; background: #FEF3C7; color: #78350F; font-weight: 700; padding: .7rem 1rem; text-align: right; }
     .so-chat-l { flex: 1; min-height: 0; overflow-y: auto; background: #FAF8F5; padding: .9rem; display: flex; flex-direction: column; gap: .6rem; }
     .so-chat-empty { margin: auto; color: var(--muted); font-weight: 700; }
@@ -216,9 +218,31 @@
     .so-chat-f { display: flex; gap: .5rem; padding: .8rem; }
     .so-chat-f textarea { flex: 1; min-width: 0; resize: none; border: 1px solid #8A8580; border-radius: .7rem; padding: .5rem .7rem; font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
     .so-chat-f .so-btn { font-size: 1.1rem; font-weight: 800; }
+    .so-chat-side { display: flex; flex-direction: column; gap: .4rem; }
+    .so-chat-side .so-btn { justify-content: center; }
+    .so-chat-mic { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.6rem; padding: 0 .8rem; border: 2px solid var(--brand); border-radius: .7rem; background: #fff; color: var(--brand); font-size: 1.1rem; font-weight: 800; }
+    .so-chat-mic .so-ico { width: 1.3rem; height: 1.3rem; }
+    .so-chat-rec { padding: .8rem; background: #FDECEC; border-top: 3px solid var(--brand); }
+    .so-chat-rec .st { display: flex; align-items: center; gap: .6rem; font-size: 1.35rem; font-weight: 900; margin-bottom: .6rem; }
+    .so-chat-rec .st bdi { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+    .so-chat-rec .dot { width: 1rem; height: 1rem; border-radius: 50%; background: var(--brand); animation: soRec 1s infinite alternate; }
+    @keyframes soRec { to { opacity: .25; } }
+    @media (prefers-reduced-motion: reduce) { .so-chat-rec .dot { animation: none; } }
+    .so-chat-rec .acts { display: flex; gap: .5rem; }
+    .so-chat-rec .acts button { flex: 1; min-height: 3.2rem; border: 2px solid #8A8580; border-radius: .8rem; background: #fff; color: #1f1d1b; font-size: 1.2rem; font-weight: 900; }
+    .so-chat-rec .acts button.main { flex: 2; background: var(--brand); border-color: var(--brand); color: #fff; }
+    .so-chat-err { padding: .6rem .9rem; background: #FEF3C7; color: #78350F; font-weight: 700; }
+    .so-voice { display: flex; align-items: center; gap: .7rem; min-width: 14rem; margin: .2rem 0; }
+    .so-voice button { flex: none; width: 3.4rem; height: 3.4rem; border: 0; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; }
+    .so-voice button svg { width: 1.6rem; height: 1.6rem; fill: currentColor; }
+    .so-voice .bar { flex: 1; height: .5rem; border-radius: .25rem; background: #DAD5CE; overflow: hidden; }
+    .so-voice .bar i { display: block; height: 100%; background: var(--brand); }
+    .so-voice bdi { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .so-voice-err { font-weight: 700; color: #78350F; }
     .so-chat-alert { position: fixed; z-index: 90; top: 1.2rem; left: 50%; transform: translateX(-50%); width: min(44rem, calc(100vw - 2rem)); background: var(--brand); color: #fff; border: 4px solid #fff; border-radius: 1.2rem; padding: 1.2rem 1.5rem; box-shadow: 0 0 0 100vmax rgba(20,18,16,.45); }
     .so-chat-alert .who { font-size: 1.2rem; font-weight: 800; }
     .so-chat-alert .txt { font-size: 2.4rem; font-weight: 900; line-height: 1.25; margin: .3rem 0 1rem; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; white-space: pre-wrap; }
+    .so-chat-alert .mic { width: 2.6rem; height: 2.6rem; margin-top: .4rem; }
     .so-chat-alert .acts { display: flex; flex-wrap: wrap; gap: .6rem; }
     .so-chat-alert button { flex: 1 1 9rem; min-height: 3.6rem; border: 2px solid #fff; border-radius: .8rem; background: transparent; color: #fff; font-size: 1.35rem; font-weight: 900; }
     .so-chat-alert button.main { background: #fff; color: var(--brand); }
@@ -880,6 +904,7 @@
     // ===[NEW DESIGN]===
     // אייקוני קו (מהדמו v3) — במקום אימוג'י
     const LINE_ICONS = {
+      mic: <><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></>,
       chat: <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 20.5l1.5-4.6A8.4 8.4 0 1 1 21 11.5z"/>,
       dash: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></>,
       cart: <><path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.8h8.2a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="9.5" cy="20.5" r="1"/><circle cx="17.5" cy="20.5" r="1"/></>,
@@ -9133,7 +9158,9 @@ setTimeout(function(){
     let chatAudio = null;
     const chatAudioCtx = () => { const C = window.AudioContext || window.webkitAudioContext; if (!chatAudio && C) chatAudio = new C(); return chatAudio; };
     ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { try { const c = chatAudioCtx(); if (c && c.state !== 'running') c.resume(); } catch {} }));
+    let chatQuiet = 0; // הקלטה או השמעה פועלת: הצפצוף החוזר לא נכנס להקלטה ולא מסתיר את הקול
     const chatBeep = () => {
+      if (chatQuiet > 0) return;
       try {
         const c = chatAudioCtx();
         if (!c || c.state !== 'running') return;
@@ -9146,12 +9173,17 @@ setTimeout(function(){
       } catch {}
     };
     // חלונית של המחשב כשהמערכת ממוזערת או בלשונית אחרת
+    const chatPopup = async (title, body) => {
+      const opts = { body, tag: 'so-chat', renotify: true, requireInteraction: true, icon: 'icon-192.png', dir: 'rtl', lang: 'he' };
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg?.active) await reg.showNotification(title, opts);
+      else { const n = new Notification(title, opts); n.onclick = () => { window.focus(); n.close(); }; }
+    };
     const chatNotify = async (m) => {
       try {
         if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
-        const reg = await navigator.serviceWorker?.getRegistration();
-        await reg?.showNotification(`הודעה מ${m.sender_name}`, { body: m.body, tag: 'so-chat', renotify: true, requireInteraction: true, icon: 'icon-192.png', dir: 'rtl', lang: 'he' });
-      } catch {}
+        await chatPopup(`הודעה מ${m.sender_name}`, m.body);
+      } catch (e) { console.error('[chat-notify]', e); }
     };
 
     const useChat = (appUser, dataReady) => {
@@ -9248,13 +9280,21 @@ setTimeout(function(){
       const push = async (item) => {
         setPending(p => [...p.filter(x => x.client_id !== item.client_id), { ...item, failed: false }]);
         let res;
-        try { res = await db.rpc('chat_send', { p_client_id: item.client_id, p_body: item.body }); } catch (error) { res = { error }; }
+        try {
+          if (item.audio) {
+            // קודם הקובץ, ואז ההודעה. בניסיון חוזר ייתכן שהקובץ כבר עלה — זה תקין
+            const up = await db.storage.from('chat-audio').upload(`${appUser.id}/${item.client_id}`, item.audio, { contentType: item.audio.type });
+            if (up.error && !/exists|duplicate/i.test(`${up.error.message} ${up.error.error || ''}`)) throw up.error;
+            res = await db.rpc('chat_send_audio', { p_client_id: item.client_id, p_secs: item.audio_secs });
+          } else res = await db.rpc('chat_send', { p_client_id: item.client_id, p_body: item.body });
+        } catch (error) { res = { error }; }
         const row = Array.isArray(res.data) ? res.data[0] : res.data;
         if (res.error || !row?.id) setPending(p => p.map(x => x.client_id === item.client_id ? { ...x, failed: true } : x));
         else merge([row]);
       };
       const send = (body) => { const b = body.trim().slice(0, 1000); if (!b) return; markRead(); push({ client_id: crypto.randomUUID(), body: b }); };
-      return { ready: allowed && ready, open, setOpen, msgs, pending, unread, lastUnread, mySide, send, retry: push, markRead, title: mySide ? 'צ\'אט עם האריזה' : 'צ\'אט עם המנהל' };
+      const sendAudio = (audio, secs) => { markRead(); push({ client_id: crypto.randomUUID(), body: 'הודעה קולית', audio, audio_secs: secs }); };
+      return { ready: allowed && ready, open, setOpen, msgs, pending, unread, lastUnread, mySide, send, sendAudio, retry: push, markRead, title: mySide ? 'צ\'אט עם האריזה' : 'צ\'אט עם המנהל' };
     };
 
     const ChatButton = ({ chat, className }) => (
@@ -9264,9 +9304,142 @@ setTimeout(function(){
       </button>
     );
 
+    // ===[CHAT VOICE]=== הקלטות קוליות (db/08_chat_voice.sql). הקבצים בתיקייה פרטית בשרת ויורדים רק כשלוחצים להשמעה
+    const VOICE_MAX = 120; // שניות
+    const voiceTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    const voiceMime = () => ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => window.MediaRecorder?.isTypeSupported(t));
+    let voiceStop = null; // עוצר את ההקלטה שמושמעת עכשיו, כדי שלא יתנגנו שתיים יחד
+
+    const VoicePlayer = ({ path, blob, secs }) => {
+      const [st, setSt] = useState('idle'); // idle | load | play | err
+      const [pos, setPos] = useState(0);
+      const ref = useRef(null); // { a, url, stop }
+      const alive = useRef(true);
+      useEffect(() => { alive.current = true; return () => { alive.current = false; const r = ref.current; if (r) { r.stop(); URL.revokeObjectURL(r.url); ref.current = null; } }; }, []);
+      const toggle = async () => {
+        if (st === 'load') return;
+        if (st === 'play') { ref.current?.stop(); return; }
+        try {
+          if (!ref.current) {
+            setSt('load');
+            let file = blob;
+            if (!file) { const { data, error } = await db.storage.from('chat-audio').download(path); if (error) throw error; file = data; }
+            if (!alive.current) return;
+            const url = URL.createObjectURL(file), a = new Audio(url), r = { a, url, on: false };
+            r.stop = () => { a.pause(); if (r.on) { r.on = false; chatQuiet--; } if (voiceStop === r.stop) voiceStop = null; if (alive.current) setSt('idle'); };
+            a.ontimeupdate = () => alive.current && setPos(a.currentTime);
+            a.onended = () => { r.stop(); a.currentTime = 0; if (alive.current) setPos(0); };
+            ref.current = r;
+          }
+          const r = ref.current;
+          voiceStop?.();
+          voiceStop = r.stop; r.on = true; chatQuiet++;
+          setSt('play');
+          await r.a.play();
+        } catch (e) {
+          if (e?.name === 'AbortError') return; // נעצר לפני שהתחיל
+          ref.current?.stop();
+          if (alive.current) setSt('err');
+        }
+      };
+      return (
+        <div>
+          <div className="so-voice">
+            <button onClick={toggle} aria-label={st === 'play' ? 'עצירת ההקלטה' : 'השמעת ההקלטה'} aria-busy={st === 'load'}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">{st === 'play' ? <path d="M6 4h4v16H6zM14 4h4v16h-4z" /> : <path d="M7 4l13 8-13 8z" />}</svg>
+            </button>
+            <div className="bar"><i style={{ width: `${Math.min(100, pos / Math.max(1, secs) * 100)}%` }} /></div>
+            <bdi dir="ltr">{voiceTime(st === 'play' ? pos : secs)}</bdi>
+          </div>
+          {st === 'err' && <div className="so-voice-err" role="alert">ההקלטה לא נטענה. לחצו שוב.</div>}
+        </div>
+      );
+    };
+
+    const MIC_ERRORS = {
+      NotAllowedError: 'המיקרופון חסום. צריך לאשר מיקרופון בהגדרות של האתר או האפליקציה, ואז לנסות שוב.',
+      NotFoundError: 'לא נמצא מיקרופון במחשב הזה. חברו מיקרופון או אוזניות ונסו שוב.',
+      NotReadableError: 'תוכנה אחרת משתמשת במיקרופון. סגרו אותה ונסו שוב.',
+    };
+    // מקליט: לחיצה מתחילה, ואז "שליחה" או "ביטול". סגירת הצ'אט באמצע מבטלת. מחזיר את כפתור ההקלטה ואת פס ההקלטה
+    const useRecorder = (onDone) => {
+      const [st, setSt] = useState('idle'); // idle | wait | rec | full (הגיע לזמן המרבי)
+      const [secs, setSecs] = useState(0);
+      const [err, setErr] = useState('');
+      const ref = useRef(null);
+      const gone = useRef(false);
+      const tryRef = useRef(0); // ביטול מעלה את המספר, וכך אישור מיקרופון שמגיע באיחור לא מתחיל הקלטה
+      const release = (r) => { clearInterval(r.timer); r.stream.getTracks().forEach(t => t.stop()); if (r.on) { r.on = false; chatQuiet--; } };
+      const halt = (r) => { if (r.mr.state !== 'inactive') { r.len = (performance.now() - r.t0) / 1000; r.mr.stop(); } release(r); };
+      const cancel = () => { tryRef.current++; const r = ref.current; ref.current = null; if (r) halt(r); if (!gone.current) setSt('idle'); };
+      useEffect(() => { gone.current = false; return () => { gone.current = true; cancel(); }; }, []);
+      const start = async () => {
+        if (st !== 'idle') return;
+        setErr('');
+        const mime = voiceMime();
+        if (!mime || !navigator.mediaDevices?.getUserMedia) { setErr('הדפדפן הזה לא תומך בהקלטה.'); return; }
+        setSt('wait');
+        const turn = ++tryRef.current;
+        voiceStop?.();
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+          if (gone.current || turn !== tryRef.current) { stream.getTracks().forEach(t => t.stop()); return; }
+          const mr = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32000 });
+          const r = { mr, stream, chunks: [], len: 0, on: true, t0: performance.now() };
+          r.ended = new Promise(res => { mr.onstop = res; });
+          mr.ondataavailable = (e) => { if (e.data.size) r.chunks.push(e.data); };
+          chatQuiet++;
+          ref.current = r;
+          mr.start();
+          setSecs(0); setSt('rec');
+          r.timer = setInterval(() => {
+            const s = (performance.now() - r.t0) / 1000;
+            setSecs(Math.min(s, VOICE_MAX));
+            if (s >= VOICE_MAX || mr.state === 'inactive') { halt(r); setSt('full'); }
+          }, 200);
+        } catch (e) {
+          if (gone.current || turn !== tryRef.current) return;
+          setErr(MIC_ERRORS[e?.name] || 'ההקלטה לא התחילה. נסו שוב.');
+          setSt('idle');
+        }
+      };
+      const finish = async () => {
+        const r = ref.current;
+        if (!r) return;
+        ref.current = null;
+        halt(r);
+        await r.ended;
+        if (gone.current) return;
+        setSt('idle');
+        const blob = new Blob(r.chunks, { type: r.mr.mimeType.split(';')[0] });
+        if (r.len < 0.7 || !blob.size) { setErr('ההקלטה קצרה מדי. לחצו, דברו, ואז לחצו על שליחה.'); return; }
+        onDone(blob, Math.max(1, Math.round(r.len)));
+      };
+      const active = st === 'rec' || st === 'full';
+      const bar = active && (
+        <div className="so-chat-rec">
+          <div className="st" role="status">{st === 'rec' ? <><span className="dot" />מקליט, אפשר לדבר</> : 'הגעתם ל-2 דקות. לשלוח?'}<bdi dir="ltr" aria-hidden="true">{voiceTime(secs)}</bdi></div>
+          <div className="acts"><button className="main" onClick={finish}>שליחה</button><button onClick={cancel}>ביטול</button></div>
+        </div>
+      );
+      return { start, cancel, waiting: st === 'wait', err, bar };
+    };
+
     const ChatPanel = ({ chat }) => {
+      const rec = useRecorder(chat.sendAudio);
+      useEffect(() => { if (!chat.open) rec.cancel(); }, [chat.open]); // הרכיב נשאר גם כשהצ'אט סגור, אז עוצרים את המיקרופון כאן
       const [text, setText] = useState('');
       const [perm, setPerm] = useState(() => ('Notification' in window) ? Notification.permission : 'denied');
+      const [tested, setTested] = useState(''); // תוצאת "בדיקת התראה"
+      const testPopup = async () => {
+        let p = ('Notification' in window) ? Notification.permission : 'denied';
+        if (p === 'default') { try { p = await Notification.requestPermission(); } catch { p = 'denied'; } setPerm(p); }
+        if (p !== 'granted') { setTested('ההתראות חסומות כאן. באפליקציה: שלוש הנקודות למעלה, פרטי האפליקציה, הרשאות, התראות: מותר. אחר כך לסגור ולפתוח מחדש.'); return; }
+        try {
+          await chatPopup('בדיקת התראה', 'אם רואים את זה, ההתראות עובדות במחשב הזה.');
+          setTested('נשלחה עכשיו התראת בדיקה. לא קפץ כלום? Windows חוסם: הגדרות, מערכת, הודעות. להפעיל את ההודעות ואת הדפדפן שברשימה, ולכבות "נא לא להפריע".');
+        } catch (e) { setTested('ההתראה נכשלה: ' + (e?.message || e)); }
+      };
       const listRef = useRef(null);
       useEffect(() => { const l = listRef.current; if (l) l.scrollTop = l.scrollHeight; }, [chat.msgs.length, chat.pending.length, chat.open]);
       const submit = () => { chat.send(text); setText(''); };
@@ -9281,17 +9454,19 @@ setTimeout(function(){
         return (
           <div className="so-chat-alert" role="alert">
             <div className="who">הודעה מ{chat.lastUnread.sender_name}{chat.unread.length > 1 ? ` (${chat.unread.length} הודעות)` : ''}</div>
-            <div className="txt">{chat.lastUnread.body}</div>
+            {chat.lastUnread.audio_path && <LineIcon name="mic" className="so-ico mic" />}
+            <div className="txt">{chat.lastUnread.body}{chat.lastUnread.audio_path ? ` (${voiceTime(chat.lastUnread.audio_secs || 0)})` : ''}</div>
             <div className="acts">
               {!chat.mySide && CHAT_QUICK.slice(0, 2).map(q => <button key={q} onClick={() => chat.send(q)}>{q}</button>)}
-              <button className="main" onClick={openIt}>לפתיחה</button>
+              <button className="main" onClick={openIt}>{chat.lastUnread.audio_path ? 'לפתיחה ולשמיעה' : 'לפתיחה'}</button>
             </div>
           </div>
         );
       }
       return (
         <aside className="so-chat" aria-label={chat.title}>
-          <div className="so-chat-h"><b>{chat.title}</b><button className="so-iconbtn" onClick={() => chat.setOpen(false)} aria-label="סגירת הצ'אט">✕</button></div>
+          <div className="so-chat-h"><b>{chat.title}</b><button className="so-chat-test" onClick={testPopup}>בדיקת התראה</button><button className="so-iconbtn" onClick={() => chat.setOpen(false)} aria-label="סגירת הצ'אט">✕</button></div>
+          {tested && <div className="so-chat-err" role="status">{tested} <button className="so-chat-test" onClick={() => setTested('')}>הבנתי</button></div>}
           {perm === 'default' && (
             <button className="so-chat-perm" onClick={async () => { try { setPerm(await Notification.requestPermission()); } catch { setPerm('denied'); } }}>
               לחצו כאן כדי לקבל הודעה גם כשהמערכת ממוזערת
@@ -9304,25 +9479,29 @@ setTimeout(function(){
               return (
                 <div key={m.id} className={`so-chat-m ${me ? 'me' : ''} ${!me && !m.read_at ? 'new' : ''}`}>
                   {!me && <span className="who">{m.sender_name}</span>}
-                  <p>{m.body}</p>
+                  {m.audio_path ? <VoicePlayer path={m.audio_path} secs={m.audio_secs || 1} /> : <p>{m.body}</p>}
                   <small>{when(m.created_at)}{me && <b className={m.read_at ? 'read' : ''}>{m.read_at ? ' · ✓✓ נקרא' : ' · ✓ נשלח'}</b>}</small>
                 </div>
               );
             })}
             {chat.pending.map(m => (
               <div key={m.client_id} className="so-chat-m me">
-                <p>{m.body}</p>
+                {m.audio ? <VoicePlayer blob={m.audio} secs={m.audio_secs} /> : <p>{m.body}</p>}
                 {m.failed ? <button className="so-chat-retry" onClick={() => chat.retry(m)}>לא נשלח. לנסות שוב</button> : <small>שולח...</small>}
               </div>
             ))}
           </div>
           {!chat.mySide && <div className="so-chat-q">{CHAT_QUICK.map(q => <button key={q} onClick={() => chat.send(q)}>{q}</button>)}</div>}
-          <div className="so-chat-f">
+          {rec.err && <div className="so-chat-err" role="alert">{rec.err}</div>}
+          {rec.bar || <div className="so-chat-f">
             <textarea rows="2" maxLength="1000" value={text} placeholder="כתיבת הודעה" aria-label="כתיבת הודעה" autoFocus
               onChange={e => setText(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
-            <button className="so-btn primary" disabled={!text.trim()} onClick={submit}>שליחה</button>
-          </div>
+            <div className="so-chat-side">
+              <button className="so-btn primary" disabled={!text.trim()} onClick={submit}>שליחה</button>
+              <button className="so-chat-mic" disabled={rec.waiting} onClick={rec.start}><LineIcon name="mic" />הקלטה</button>
+            </div>
+          </div>}
         </aside>
       );
     };
